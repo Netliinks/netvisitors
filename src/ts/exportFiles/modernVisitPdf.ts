@@ -1,3 +1,5 @@
+import { getReportLogoDataUrl } from "./reportLogoHelper.js";
+
 const text = (value: any, fallback = '-') => String(value ?? '').trim() || fallback;
 
 const timestamp = () => {
@@ -5,7 +7,8 @@ const timestamp = () => {
     return `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 };
 
-export const createModernVisitPdf = ({ visits, start, end, logoPath }: any) => {
+export const createModernVisitPdf = async ({ visits, start, end }: any) => {
+    const reportLogoUrl = await getReportLogoDataUrl();
     // @ts-ignore
     window.jsPDF = window.jspdf.jsPDF;
     // @ts-ignore
@@ -42,8 +45,10 @@ export const createModernVisitPdf = ({ visits, start, end, logoPath }: any) => {
     let y = 10;
     const header = (continued = false) => {
         doc.setFillColor(0, 32, 96); doc.rect(margin, 10, contentWidth, 2, 'F');
-        try { doc.addImage(logoPath, 'PNG', margin + 4, 15.75, 40, 8); }
-        catch (_) { doc.setFont(undefined, 'bold'); doc.setFontSize(11); doc.setTextColor(0, 32, 96); doc.text('NETGUARD', margin + 4, 21); }
+        if (reportLogoUrl && reportLogoUrl.trim().length > 0) {
+            try { doc.addImage(reportLogoUrl, reportLogoUrl.startsWith("data:image/jpeg") ? "JPEG" : "PNG", margin + 4, 15.75, 40, 8); }
+            catch (e) { console.warn("Error agregando logotipo del reporte:", e); }
+        }
         doc.setTextColor(0, 32, 96); doc.setFont(undefined, 'bold'); doc.setFontSize(15);
         doc.text(continued ? 'REGISTRO DE VISITAS - CONTINUACION' : 'REGISTRO DE VISITAS', width / 2, 21, { align: 'center' });
         doc.setTextColor(120, 120, 120); doc.setFont(undefined, 'normal'); doc.setFontSize(8);

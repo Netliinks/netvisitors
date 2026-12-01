@@ -1,5 +1,6 @@
 import { generateFileSimpleCsv, generateFileSimpleXls } from "../tools.js";
-export const exportSuperPdf = (ar) => {
+import { getReportLogoDataUrl } from "./reportLogoHelper.js";
+export const exportSuperPdf = async (ar) => {
     let fecha = new Date(); //Fecha actual
     let mes = fecha.getMonth() + 1; //obteniendo mes
     let dia = fecha.getDate(); //obteniendo dia
@@ -12,7 +13,15 @@ export const exportSuperPdf = (ar) => {
     window.jsPDF = window.jspdf.jsPDF;
     // @ts-ignore
     var doc = new jsPDF('l');
-    doc.addImage("./public/src/assets/pictures/report.png", "PNG", 10, 10, 50, 15);
+    const reportLogoUrl = await getReportLogoDataUrl();
+    if (reportLogoUrl && reportLogoUrl.trim().length > 0) {
+        try {
+            doc.addImage(reportLogoUrl, reportLogoUrl.startsWith("data:image/jpeg") ? "JPEG" : "PNG", 10, 10, 50, 15);
+        }
+        catch (e) {
+            console.warn("Error agregando logotipo del reporte:", e);
+        }
+    }
     doc.setDrawColor(0, 0, 128);
     doc.setFont(undefined, 'bold');
     doc.setTextColor(0, 0, 128);

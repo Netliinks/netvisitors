@@ -294,9 +294,9 @@ export const postNotificationPush = async (data) => {
         .then(result => console.log(result))
         .catch(error => console.log('error', error));
 };
-export const deleteDepartment = async (id) => {
+export const deleteControllerEntity = async (id, path) => {
     const req = {
-        url: `${NetliinkBase}rest/netguard/departments/${id}`,
+        url: `${NetliinkBase}rest/${path}/${id}`,
         method: 'DELETE'
     };
     const requestOptions = {
@@ -325,4 +325,26 @@ export const getGroupController = async () => {
 export const getGroupControllerActive = async () => {
     const url = `${NetliinkBase}rest/customer-groups/active-members`;
     return await getData(url);
+};
+export const getReportLogo = async (businessId) => {
+    const response = await fetch(`${NetliinkBase}rest/services/BusinessLogoBean/getReportLogo`, {
+        method: 'POST',
+        headers: headers,
+        body: JSON.stringify({ businessId })
+    });
+    if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+    }
+    return await response.json();
+};
+export const saveReportLogo = async (logoBase64, businessId) => {
+    const response = await fetch(`${NetliinkBase}rest/services/BusinessLogoBean/saveReportLogo`, {
+        method: 'POST',
+        headers: headers,
+        body: JSON.stringify({ logoBase64, businessId })
+    });
+    if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+    }
+    return await response.json();
 };

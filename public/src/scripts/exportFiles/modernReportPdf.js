@@ -1,6 +1,8 @@
+import { getReportLogoDataUrl } from "./reportLogoHelper.js";
 const value = (input, fallback = '-') => String(input ?? '').trim() || fallback;
 const now = () => { const date = new Date(); return `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`; };
-export const createModernReportPdf = ({ reports, start, end, logoPath }) => {
+export const createModernReportPdf = async ({ reports, start, end }) => {
+    const reportLogoUrl = await getReportLogoDataUrl();
     // @ts-ignore
     window.jsPDF = window.jspdf.jsPDF;
     // @ts-ignore
@@ -14,14 +16,13 @@ export const createModernReportPdf = ({ reports, start, end, logoPath }) => {
     const colX = {};
     let x = margin;
     columns.forEach((column) => { colX[column.key] = x; x += column.width; });
-    const header = (continued = false) => { doc.setFillColor(0, 32, 96); doc.rect(margin, 10, contentWidth, 2, 'F'); try {
-        doc.addImage(logoPath, 'PNG', margin + 4, 15.75, 40, 8);
-    }
-    catch (_) {
-        doc.setTextColor(0, 32, 96);
-        doc.setFont(undefined, 'bold');
-        doc.setFontSize(11);
-        doc.text('NETGUARD', margin + 4, 21);
+    const header = (continued = false) => { doc.setFillColor(0, 32, 96); doc.rect(margin, 10, contentWidth, 2, 'F'); if (reportLogoUrl && reportLogoUrl.trim().length > 0) {
+        try {
+            doc.addImage(reportLogoUrl, reportLogoUrl.startsWith("data:image/jpeg") ? "JPEG" : "PNG", margin + 4, 15.75, 40, 8);
+        }
+        catch (e) {
+            console.warn("Error agregando logotipo del reporte:", e);
+        }
     } doc.setTextColor(0, 32, 96); doc.setFont(undefined, 'bold'); doc.setFontSize(15); doc.text(continued ? 'REGISTRO DE REPORTES - CONTINUACION' : 'REGISTRO DE REPORTES', width / 2, 21, { align: 'center' }); doc.setFont(undefined, 'normal'); doc.setTextColor(120, 120, 120); doc.setFontSize(8); doc.text('Bitacora Digital - Historial de reportes', width / 2, 26, { align: 'center' }); doc.setFontSize(7); doc.text(`Fecha: ${now()}`, width - margin, 20, { align: 'right' }); doc.setDrawColor(220, 220, 220); doc.line(margin, 32, width - margin, 32); y = 37; };
     const section = (label, note = '') => { doc.setFillColor(27, 94, 170); doc.rect(margin, y, 1.2, 4.5, 'F'); doc.setTextColor(0, 32, 96); doc.setFont(undefined, 'bold'); doc.setFontSize(8); doc.text(label, margin + 3, y + 3.3); if (note) {
         doc.setFont(undefined, 'normal');

@@ -547,7 +547,60 @@ export class Vehiculars {
                                         }
                                         else if (ele.value == "pdf") {
                                             // @ts-ignore
-                                            await exportVehicularPdf(vehiculars, _values.start.value, _values.end.value);
+                                            /* =========================================================================
+                                                * INSTRUCCIONES PARA REHABILITAR LA PRECARGA DE IMÁGENES / ANEXO FOTOGRÁFICO:
+                                                * Si deseas incluir las fotografías (hasta 6 por vehículo) en el PDF:
+                                                * Descomenta el siguiente bloque `for` de obtención de imágenes.
+                                                * =========================================================================
+                                            message2.innerText = `Procesando imágenes para PDF...`;
+                                            const imageFields = ['image', 'image2', 'image3', 'image4', 'image5', 'image6'];
+                                            for (let i = 0; i < vehiculars.length; i++) {
+                                                let vehicular = vehiculars[i];
+                                                vehicular.fetchedImages = [];
+                                                let hasAnyImage = false;
+                                                for (const field of imageFields) {
+                                                    const val = vehicular?.[field];
+                                                    if (val !== undefined && val !== null && String(val).trim() !== '' && String(val) !== 'null' && String(val) !== 'undefined') {
+                                                        hasAnyImage = true;
+                                                        break;
+                                                    }
+                                                }
+                                                if (hasAnyImage) {
+                                                    message2.innerText = `Obteniendo imágenes (${i + 1} / ${vehiculars.length})...`;
+                                                    for (let fIndex = 0; fIndex < imageFields.length; fIndex++) {
+                                                        const fieldName = imageFields[fIndex];
+                                                        const val = vehicular?.[fieldName];
+                                                        if (val !== undefined && val !== null && String(val).trim() !== '' && String(val) !== 'null' && String(val) !== 'undefined') {
+                                                            let imgUrl = String(val).trim();
+                                                            if (!imgUrl.startsWith('data:') && !imgUrl.startsWith('blob:') && !imgUrl.startsWith('http')) {
+                                                                try {
+                                                                    imgUrl = await getFile(imgUrl);
+                                                                } catch (err) {
+                                                                    console.warn(`Error al obtener ${fieldName} en registro ${i + 1}:`, err);
+                                                                    imgUrl = '';
+                                                                }
+                                                            }
+                                                            if (imgUrl) {
+                                                                vehicular.fetchedImages.push({
+                                                                    field: fieldName,
+                                                                    photoIndex: fIndex + 1,
+                                                                    url: imgUrl,
+                                                                });
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            ========================================================================= */
+                                            message2.innerText = `Generando archivo PDF,\nesto puede tomar un momento.`;
+                                            try {
+                                                // @ts-ignore
+                                                await exportVehicularPdf(vehiculars, _values.start.value, _values.end.value);
+                                            }
+                                            catch (error) {
+                                                console.error('No se pudo generar el PDF de vehículos:', error);
+                                                alert('No se pudo generar el PDF de vehículos.');
+                                            }
                                         }
                                         const _dialog = document.getElementById('dialog-content');
                                         new CloseDialog().x(_dialog);

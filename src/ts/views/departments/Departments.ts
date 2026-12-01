@@ -1,6 +1,6 @@
 // @filename: Departments.ts
 
-import { deleteEntity, getEntityData, updateEntity, registerEntity, getFilterEntityData, getFilterEntityCount, deleteDepartment } from "../../endpoints.js"
+import { deleteEntity, getEntityData, updateEntity, registerEntity, getFilterEntityData, getFilterEntityCount, deleteControllerEntity } from "../../endpoints.js"
 import { inputObserver, inputSelect, CloseDialog, filterDataByHeaderType, pageNumbers, fillBtnPagination } from "../../tools.js"
 import { InterfaceElement } from "../../types.js"
 import { Config } from "../../Configs.js"
@@ -356,7 +356,7 @@ export class Departments {
                 const cancelButton: InterfaceElement = document.getElementById('cancel');
                 const dialogContent: InterfaceElement = document.getElementById('dialog-content');
                 deleteButton.onclick = async () => {
-                    await deleteDepartment(entityId)
+                    await deleteControllerEntity(entityId, 'netguard/departments')
                         .then((res) => {
                             setTimeout(async () => {
                                 //let data = await getUsers();

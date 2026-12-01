@@ -1,6 +1,6 @@
 // @filename: SuperUsers.ts
 
-import { deleteEntity, getEntityData, registerEntity, setPassword, setUserRole, updateEntity, getUserInfo, sendMail, getFilterEntityData, getFilterEntityCount } from "../../../endpoints.js"
+import { deleteEntity, getEntityData, registerEntity, setPassword, setUserRole, updateEntity, getUserInfo, sendMail, getFilterEntityData, getFilterEntityCount, deleteControllerEntity } from "../../../endpoints.js"
 import { NUsers } from "../../../namespaces.js"
 import { drawTagsIntoTables, inputObserver, inputSelect, CloseDialog, getVerifyEmail, filterDataByHeaderType, getVerifyUsername, pageNumbers, fillBtnPagination, searchUniversalValue, sleep, generateFileSimpleXls } from "../../../tools.js"
 import { InterfaceElement } from "../../../types.js"
@@ -48,6 +48,11 @@ const getUsers = async (superUser: boolean): Promise<void> => {
                 "property": "userType",
                 "operator": "=",
                 "value": `CUSTOMER`
+              },
+              {
+                "property": "state.name",
+                "operator": "<>",
+                "value": `${Config.nameDelete}`
               }
             ],
             
@@ -111,6 +116,11 @@ const getUsers = async (superUser: boolean): Promise<void> => {
                     "property": "userType",
                     "operator": "=",
                     "value": `CUSTOMER`
+                  },
+                  {
+                    "property": "state.name",
+                    "operator": "<>",
+                    "value": `${Config.nameDelete}`
                   }
                 ]
               },
@@ -174,8 +184,8 @@ export class SuperUsers {
                 let row: InterfaceElement =
                     document.createElement('tr')
                 row.innerHTML += `
-          <td>${client.firstName} ${client.lastName}</dt>
-          <td>${client.username}</dt>
+          <td>${client.firstName} ${client.lastName}</td>
+          <td>${client.username}</td>
           <td class="key"><button class="button" id="change-user-password" data-userid="${client.id}"><i class="fa-regular fa-key"></i></button></td>
           <td class="tag"><span>${client.state.name}</span></td>
           <td>${client.verifiedSuper ? 'Si' : 'No'}</td>
@@ -188,7 +198,11 @@ export class SuperUsers {
             <button class="button" id="edit-entity" data-entityId="${client.id}">
               <i class="fa-solid fa-pen"></i>
             </button>
-          </dt>
+
+            <button class="button" id="remove-entity" data-entityId="${client.id}" data-entityName="${client.firstName} ${client.lastName}">
+                <i class="fa-solid fa-trash"></i>
+            </button>
+          </td>
         `
                 table.appendChild(row)
                 drawTagsIntoTables()
@@ -199,6 +213,7 @@ export class SuperUsers {
         this.import()
         this.export()
         this.edit(this.entityDialogContainer, data)
+        this.remove()
         this.convertToSuper()
         this.changeUserPassword()
     }
@@ -307,6 +322,55 @@ export class SuperUsers {
             })
         })
 
+    }
+
+    public remove(): void {
+        const remove: InterfaceElement = document.querySelectorAll('#remove-entity');
+        remove.forEach((removeButton: InterfaceElement) => {
+            const entityId = removeButton.dataset.entityid;
+            const entityName = removeButton.dataset.entityname || '';
+            removeButton.addEventListener('click', () => {
+                this.dialogContainer.style.display = 'flex';
+                this.dialogContainer.innerHTML = `
+                    <div class="dialog_content" id="dialog-content">
+                        <div class="dialog dialog_danger">
+                            <div class="dialog_container">
+                                <div class="dialog_header">
+                                    <h2>¿Deseas eliminar este usuario?</h2>
+                                </div>
+                                <div class="dialog_message">
+                                    <p>${entityName ? 'Se eliminará al usuario: <b>' + entityName + '</b>.<br>' : ''}Esta acción no se puede revertir.</p>
+                                </div>
+                                <div class="dialog_footer">
+                                    <button class="btn btn_primary" id="cancel">Cancelar</button>
+                                    <button class="btn btn_danger" id="delete">Eliminar</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                const deleteButton: InterfaceElement = document.getElementById('delete');
+                const cancelButton: InterfaceElement = document.getElementById('cancel');
+                const dialogContent: InterfaceElement = document.getElementById('dialog-content');
+                deleteButton.onclick = async () => {
+                    deleteButton.disabled = true;
+                    deleteButton.innerText = 'Eliminando...';
+                    try {
+                        await deleteControllerEntity(entityId, 'netguard/users');
+                        new CloseDialog().x(dialogContent);
+                        new SuperUsers().render(infoPage.offset, infoPage.currentPage, infoPage.search);
+                    } catch (err: any) {
+                        console.error(err);
+                        alert("Error al eliminar usuario: " + (err.message || err));
+                        deleteButton.disabled = false;
+                        deleteButton.innerText = 'Eliminar';
+                    }
+                };
+                cancelButton.onclick = () => {
+                    new CloseDialog().x(dialogContent);
+                };
+            });
+        });
     }
 
     private register() {
