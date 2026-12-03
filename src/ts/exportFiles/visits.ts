@@ -1,9 +1,9 @@
 import { generateFileSimpleCsv, generateFileSimpleXls } from "../tools.js";
 import { createModernVisitPdf } from "./modernVisitPdf.js";
-import { getReportLogoDataUrl } from "./reportLogoHelper.js";
+import { getReportLogoInfo, drawReportLogo } from "./reportLogoHelper.js";
 
 export const exportVisitPdf = async (ar: any, start: any, end: any) => {
-    const reportLogoUrl = await getReportLogoDataUrl();
+    const logoInfo = await getReportLogoInfo();
     // @ts-ignore
     window.jsPDF = window.jspdf.jsPDF;
     // @ts-ignore
@@ -38,14 +38,7 @@ export const exportVisitPdf = async (ar: any, start: any, end: any) => {
         // Thick blue line at top
         doc.setFillColor(0, 32, 96);
         doc.rect(10, 10, pageWidth - 20, 2, 'F');
-
-        if (reportLogoUrl && reportLogoUrl.trim().length > 0) {
-            try {
-                doc.addImage(reportLogoUrl, reportLogoUrl.startsWith("data:image/jpeg") ? "JPEG" : "PNG", 10, 16.5, 33, 11);
-            } catch (e) {
-                console.warn("Error agregando logotipo del reporte:", e);
-            }
-        }
+        drawReportLogo(doc, logoInfo, 10, 16.5, 33, 11);
 
         // Title and Subtitle - Restored tight vertical spacing
         doc.setFont(undefined, 'bold');

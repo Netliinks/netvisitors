@@ -1,11 +1,11 @@
-import { getReportLogoDataUrl } from "./reportLogoHelper.js";
+import { getReportLogoInfo, drawReportLogo } from "./reportLogoHelper.js";
 const text = (value, fallback = '-') => String(value ?? '').trim() || fallback;
 const timestamp = () => {
     const now = new Date();
     return `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 };
 export const createModernVisitPdf = async ({ visits, start, end }) => {
-    const reportLogoUrl = await getReportLogoDataUrl();
+    const logoInfo = await getReportLogoInfo();
     // @ts-ignore
     window.jsPDF = window.jspdf.jsPDF;
     // @ts-ignore
@@ -44,14 +44,7 @@ export const createModernVisitPdf = async ({ visits, start, end }) => {
     const header = (continued = false) => {
         doc.setFillColor(0, 32, 96);
         doc.rect(margin, 10, contentWidth, 2, 'F');
-        if (reportLogoUrl && reportLogoUrl.trim().length > 0) {
-            try {
-                doc.addImage(reportLogoUrl, reportLogoUrl.startsWith("data:image/jpeg") ? "JPEG" : "PNG", margin + 4, 15.75, 40, 8);
-            }
-            catch (e) {
-                console.warn("Error agregando logotipo del reporte:", e);
-            }
-        }
+        drawReportLogo(doc, logoInfo, margin + 4, 15.75, 40, 8);
         doc.setTextColor(0, 32, 96);
         doc.setFont(undefined, 'bold');
         doc.setFontSize(15);

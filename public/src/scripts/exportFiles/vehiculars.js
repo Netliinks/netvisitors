@@ -1,6 +1,6 @@
 import { generateFileSimpleCsv, generateFileSimpleXls } from "../tools.js";
 import { NetliinkBase } from "../endpoints.js";
-import { getReportLogoDataUrl } from "./reportLogoHelper.js";
+import { getReportLogoInfo, drawReportLogo } from "./reportLogoHelper.js";
 //import {generateFile } from "../tools";
 const blobToBase64 = async (blobUrl) => {
     if (!blobUrl || typeof blobUrl !== 'string')
@@ -46,7 +46,7 @@ const blobToBase64 = async (blobUrl) => {
 };
 export const exportVehicularPdf = async (ar, start, end) => {
     try {
-        const reportLogoUrl = await getReportLogoDataUrl();
+        const logoInfo = await getReportLogoInfo();
         // @ts-ignore
         window.jsPDF = window.jspdf.jsPDF;
         // @ts-ignore
@@ -196,14 +196,7 @@ export const exportVehicularPdf = async (ar, start, end) => {
         const drawHeader = (continuation = false) => {
             doc.setFillColor(0, 32, 96);
             doc.rect(margin, 10, tableWidth, 2, 'F');
-            if (reportLogoUrl && reportLogoUrl.trim().length > 0) {
-                try {
-                    doc.addImage(reportLogoUrl, reportLogoUrl.startsWith("data:image/jpeg") ? "JPEG" : "PNG", margin, 15.75, 48, 8.5);
-                }
-                catch (e) {
-                    console.warn("Error agregando logotipo del reporte:", e);
-                }
-            }
+            drawReportLogo(doc, logoInfo, margin, 15.75, 48, 8.5);
             doc.setTextColor(0, 32, 96);
             doc.setFont(undefined, 'bold');
             doc.setFontSize(15);

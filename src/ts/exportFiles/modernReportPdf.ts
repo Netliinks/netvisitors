@@ -1,10 +1,10 @@
-import { getReportLogoDataUrl } from "./reportLogoHelper.js";
+import { getReportLogoInfo, drawReportLogo } from "./reportLogoHelper.js";
 
 const value = (input: any, fallback = '-') => String(input ?? '').trim() || fallback;
 const now = () => { const date = new Date(); return `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`; };
 
 export const createModernReportPdf = async ({ reports, start, end }: any) => {
-    const reportLogoUrl = await getReportLogoDataUrl();
+    const logoInfo = await getReportLogoInfo();
     // @ts-ignore
     window.jsPDF = window.jspdf.jsPDF;
     // @ts-ignore
@@ -14,7 +14,7 @@ export const createModernReportPdf = async ({ reports, start, end }: any) => {
     const photos = reports.filter((report: any) => Boolean(report?.imagen)); const links: any = []; let y = 10;
     const columns: any = [{ key: 'number', label: '#', width: 7 }, { key: 'date', label: 'FECHA', width: 20 }, { key: 'time', label: 'HORA', width: 16 }, { key: 'user', label: 'USUARIO', width: 34 }, { key: 'title', label: 'TITULO', width: 42 }, { key: 'content', label: 'CONTENIDO', width: 136 }, { key: 'attachment', label: 'ADJUNTO', width: 22 }];
     const colX: any = {}; let x = margin; columns.forEach((column: any) => { colX[column.key] = x; x += column.width; });
-    const header = (continued = false) => { doc.setFillColor(0, 32, 96); doc.rect(margin, 10, contentWidth, 2, 'F'); if (reportLogoUrl && reportLogoUrl.trim().length > 0) { try { doc.addImage(reportLogoUrl, reportLogoUrl.startsWith("data:image/jpeg") ? "JPEG" : "PNG", margin + 4, 15.75, 40, 8); } catch (e) { console.warn("Error agregando logotipo del reporte:", e); } } doc.setTextColor(0, 32, 96); doc.setFont(undefined, 'bold'); doc.setFontSize(15); doc.text(continued ? 'REGISTRO DE REPORTES - CONTINUACION' : 'REGISTRO DE REPORTES', width / 2, 21, { align: 'center' }); doc.setFont(undefined, 'normal'); doc.setTextColor(120, 120, 120); doc.setFontSize(8); doc.text('Bitacora Digital - Historial de reportes', width / 2, 26, { align: 'center' }); doc.setFontSize(7); doc.text(`Fecha: ${now()}`, width - margin, 20, { align: 'right' }); doc.setDrawColor(220, 220, 220); doc.line(margin, 32, width - margin, 32); y = 37; };
+    const header = (continued = false) => { doc.setFillColor(0, 32, 96); doc.rect(margin, 10, contentWidth, 2, 'F'); drawReportLogo(doc, logoInfo, margin + 4, 15.75, 40, 8); doc.setTextColor(0, 32, 96); doc.setFont(undefined, 'bold'); doc.setFontSize(15); doc.text(continued ? 'REGISTRO DE REPORTES - CONTINUACION' : 'REGISTRO DE REPORTES', width / 2, 21, { align: 'center' }); doc.setFont(undefined, 'normal'); doc.setTextColor(120, 120, 120); doc.setFontSize(8); doc.text('Bitacora Digital - Historial de reportes', width / 2, 26, { align: 'center' }); doc.setFontSize(7); doc.text(`Fecha: ${now()}`, width - margin, 20, { align: 'right' }); doc.setDrawColor(220, 220, 220); doc.line(margin, 32, width - margin, 32); y = 37; };
     const section = (label: any, note = '') => { doc.setFillColor(27, 94, 170); doc.rect(margin, y, 1.2, 4.5, 'F'); doc.setTextColor(0, 32, 96); doc.setFont(undefined, 'bold'); doc.setFontSize(8); doc.text(label, margin + 3, y + 3.3); if (note) { doc.setFont(undefined, 'normal'); doc.setTextColor(145, 145, 145); doc.setFontSize(7); doc.text(note, width - margin, y + 3.3, { align: 'right' }); } y += 7; };
     const tableHeader = () => { doc.setFillColor(0, 32, 96); doc.rect(margin, y, contentWidth, 8, 'F'); doc.setTextColor(255, 255, 255); doc.setFont(undefined, 'bold'); doc.setFontSize(5.8); columns.forEach((column:any) => doc.text(doc.splitTextToSize(column.label, column.width - 2), colX[column.key] + column.width / 2, y + 3.1, { align: 'center' })); y += 8; };
     const addTablePage = () => { doc.addPage(); header(true); section('BITACORA DE REPORTES', `${reports.length} registros`); tableHeader(); };

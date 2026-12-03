@@ -1,4 +1,4 @@
-import { getReportLogoDataUrl } from "./reportLogoHelper.js";
+import { getReportLogoInfo, drawReportLogo } from "./reportLogoHelper.js";
 
 const text = (value: any, fallback = '-') => String(value ?? '').trim() || fallback;
 
@@ -8,7 +8,7 @@ const timestamp = () => {
 };
 
 export const createModernVisitPdf = async ({ visits, start, end }: any) => {
-    const reportLogoUrl = await getReportLogoDataUrl();
+    const logoInfo = await getReportLogoInfo();
     // @ts-ignore
     window.jsPDF = window.jspdf.jsPDF;
     // @ts-ignore
@@ -45,10 +45,7 @@ export const createModernVisitPdf = async ({ visits, start, end }: any) => {
     let y = 10;
     const header = (continued = false) => {
         doc.setFillColor(0, 32, 96); doc.rect(margin, 10, contentWidth, 2, 'F');
-        if (reportLogoUrl && reportLogoUrl.trim().length > 0) {
-            try { doc.addImage(reportLogoUrl, reportLogoUrl.startsWith("data:image/jpeg") ? "JPEG" : "PNG", margin + 4, 15.75, 40, 8); }
-            catch (e) { console.warn("Error agregando logotipo del reporte:", e); }
-        }
+        drawReportLogo(doc, logoInfo, margin + 4, 15.75, 40, 8);
         doc.setTextColor(0, 32, 96); doc.setFont(undefined, 'bold'); doc.setFontSize(15);
         doc.text(continued ? 'REGISTRO DE VISITAS - CONTINUACION' : 'REGISTRO DE VISITAS', width / 2, 21, { align: 'center' });
         doc.setTextColor(120, 120, 120); doc.setFont(undefined, 'normal'); doc.setFontSize(8);

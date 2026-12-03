@@ -109,11 +109,49 @@ export const setReportLogoDataUrl = async (logoDataUrl, businessId) => {
         return false;
     }
 };
-export const applyReportLogo = async (doc, x = 14, y = 11, w = 40, h = 8) => {
+const logoInfoCache = new Map();
+export const getReportLogoInfo = async (businessId) => {
+    const reportLogoUrl = await getReportLogoDataUrl(businessId);
+    if (!reportLogoUrl || !reportLogoUrl.trim())
+        return null;
+    if (logoInfoCache.has(reportLogoUrl)) {
+        return logoInfoCache.get(reportLogoUrl) || null;
+    }
+    return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+            const info = {
+                url: reportLogoUrl,
+                width: img.naturalWidth || img.width || 1,
+                height: img.naturalHeight || img.height || 1,
+                format: reportLogoUrl.startsWith("data:image/jpeg") ? "JPEG" : "PNG"
+            };
+            logoInfoCache.set(reportLogoUrl, info);
+            resolve(info);
+        };
+        img.onerror = () => resolve(null);
+        img.src = reportLogoUrl;
+    });
+};
+export const drawReportLogo = (doc, logoInfo, x, y, maxW, maxH) => {
+    if (!doc || !logoInfo || !logoInfo.url)
+        return;
     try {
-        const reportLogoUrl = await getReportLogoDataUrl();
-        if (reportLogoUrl && reportLogoUrl.trim().length > 0) {
-            doc.addImage(reportLogoUrl, reportLogoUrl.startsWith("data:image/jpeg") ? "JPEG" : "PNG", x, y, w, h);
+        const scale = Math.min(maxW / logoInfo.width, maxH / logoInfo.height);
+        const drawW = logoInfo.width * scale;
+        const drawH = logoInfo.height * scale;
+        const offsetY = y + (maxH - drawH) / 2;
+        doc.addImage(logoInfo.url, logoInfo.format, x, offsetY, drawW, drawH);
+    }
+    catch (e) {
+        console.warn("Error insertando logotipo proporcional en PDF:", e);
+    }
+};
+export const applyReportLogo = async (doc, x = 14, y = 11, maxW = 40, maxH = 8) => {
+    try {
+        const logoInfo = await getReportLogoInfo();
+        if (logoInfo) {
+            drawReportLogo(doc, logoInfo, x, y, maxW, maxH);
         }
     }
     catch (e) {

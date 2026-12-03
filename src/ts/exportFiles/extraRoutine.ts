@@ -1,5 +1,5 @@
 import { getEntitiesData, getUserInfo, getFilterEntityData, getEntityData, registerEntity, _userAgent, updateEntity, getFile } from "../endpoints.js"
-import { getReportLogoDataUrl } from "./reportLogoHelper.js";
+import { getReportLogoInfo, drawReportLogo } from "./reportLogoHelper.js";
 //import { getDetails, getSearch } from "../tools.js";
 export const exportRoutinePdf = async (ar:any, start:any, end:any) => {
   //let control = await getSearch("service.id", ar.id, "Control")
@@ -9,14 +9,8 @@ export const exportRoutinePdf = async (ar:any, start:any, end:any) => {
     var doc = new jsPDF()
     let listImages = []
     const listRoutines = ['-2.1564602,-79.8936213','-2.1549851,-79.8949893','-2.1520254,-79.8977429','-2.1496744,-79.9004169','-2.1482098,-79.9032946','-2.1476567,-79.906736','-2.1469948,-79.9113936','-2.1455394,-79.914659'];
-    const reportLogoUrl = await getReportLogoDataUrl();
-    if (reportLogoUrl && reportLogoUrl.trim().length > 0) {
-        try {
-            doc.addImage(reportLogoUrl, reportLogoUrl.startsWith("data:image/jpeg") ? "JPEG" : "PNG", 14, 11, 40, 8);
-        } catch (e) {
-            console.warn("Error agregando logotipo del reporte:", e);
-        }
-    }
+    const logoInfo = await getReportLogoInfo();
+    drawReportLogo(doc, logoInfo, 14, 11, 40, 8);
     //doc.setDrawColor(0, 0, 128);
     doc.setFont(undefined, 'bold')
     doc.setTextColor(0,0,0)

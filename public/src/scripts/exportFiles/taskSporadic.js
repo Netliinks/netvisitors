@@ -1,19 +1,12 @@
 import { generateFileSimpleCsv, generateFileSimpleXls } from "../tools.js";
-import { getReportLogoDataUrl } from "./reportLogoHelper.js";
+import { getReportLogoInfo, drawReportLogo } from "./reportLogoHelper.js";
 export const exportSporadicPdf = async (ar, start, end) => {
     // @ts-ignore
     window.jsPDF = window.jspdf.jsPDF;
     // @ts-ignore
     var doc = new jsPDF('l');
-    const reportLogoUrl = await getReportLogoDataUrl();
-    if (reportLogoUrl && reportLogoUrl.trim().length > 0) {
-        try {
-            doc.addImage(reportLogoUrl, reportLogoUrl.startsWith("data:image/jpeg") ? "JPEG" : "PNG", 10, 10, 50, 15);
-        }
-        catch (e) {
-            console.warn("Error agregando logotipo del reporte:", e);
-        }
-    }
+    const logoInfo = await getReportLogoInfo();
+    drawReportLogo(doc, logoInfo, 10, 10, 50, 15);
     doc.setDrawColor(0, 0, 128);
     doc.setFont(undefined, 'bold');
     doc.setTextColor(0, 0, 128);
