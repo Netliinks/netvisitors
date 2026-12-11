@@ -602,7 +602,7 @@ export class Dashboard {
             const customerId = localStorage.getItem('customer_id') || undefined;
             const [metrics, activeVisitorsCount] = await Promise.all([
                 getDashboardMetrics(this.currentPeriod, customerId, this.selectedCitadelId || undefined, this.selectedDepartmentId || undefined),
-                getActiveVisitorsCount(customerId, this.selectedCitadelId || undefined, this.selectedDepartmentId || undefined)
+                500 /*getActiveVisitorsCount(customerId, this.selectedCitadelId || undefined, this.selectedDepartmentId || undefined)*/
             ]);
             const activeVisitors = [];
             let offset = 0;

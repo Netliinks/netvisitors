@@ -261,7 +261,7 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, periodLabel,
         });
     }
 
-    // 5. TABLA DE PERSONAS QUE SIGUEN ADENTRO
+    // 5. TABLA DE PERSONAS QUE SIGUEN ADENTRO (CON MULTI-LÍNEA AUTO-AJUSTABLE)
     if (Array.isArray(activeVisitors) && activeVisitors.length > 0) {
         if (y + 40 > height - 15) {
             doc.addPage();
@@ -270,87 +270,124 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, periodLabel,
 
         drawSectionHeader('PERSONAS EN INSTALACIONES (SIGUEN ADENTRO AHORA)', `${activeVisitors.length} personas registradas`);
 
-        const columns = [
-            { label: 'DNI', width: 25 },
-            { label: 'NOMBRE COMPLETO', width: 60 },
-            { label: 'ORIGEN', width: 20 },
-            { label: 'INGRESO', width: 35 },
-            { label: 'SEDE / DEPTO', width: 45 },
-            { label: 'AUTORIZADO POR', width: 45 },
-            { label: 'HORAS', width: 20 },
-            { label: 'ESTADO', width: 22 }
+        const activeColumns = [
+            { label: 'DNI', width: 24 },
+            { label: 'NOMBRE COMPLETO', width: 58 },
+            { label: 'ORIGEN', width: 18 },
+            { label: 'INGRESO', width: 34 },
+            { label: 'SEDE / DEPTO', width: 48 },
+            { label: 'AUTORIZADO POR', width: 48 },
+            { label: 'HORAS', width: 18 },
+            { label: 'ESTADO', width: 25 }
         ];
 
-        // Encabezado de Tabla
-        doc.setFillColor(38, 35, 58);
-        doc.rect(margin, y, contentWidth, 6, 'F');
-        doc.setTextColor(255, 255, 255);
-        doc.setFont(undefined, 'bold');
-        doc.setFontSize(6);
+        const drawActiveVisitorsTableHeader = (): void => {
+            doc.setFillColor(38, 35, 58);
+            doc.rect(margin, y, contentWidth, 6, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFont(undefined, 'bold');
+            doc.setFontSize(6);
 
-        let colX = margin;
-        columns.forEach(col => {
-            doc.text(col.label, colX + 2, y + 4);
-            colX += col.width;
-        });
+            let colX = margin;
+            activeColumns.forEach(col => {
+                doc.text(col.label, colX + 2, y + 4);
+                colX += col.width;
+            });
+            y += 6;
+        };
 
-        y += 6;
+        drawActiveVisitorsTableHeader();
 
-        // Filas de Tabla
+        // Filas de Tabla con multilínea y ajuste de celda automático
         activeVisitors.forEach((v: any, idx: number) => {
-            if (y + 6 > height - 15) {
+            let statusText = 'En Curso';
+            if (v.over24Hours) {
+                statusText = '> 24h Alerta';
+            } else if (v.over8Hours) {
+                statusText = '> 8h Alerta';
+            }
+
+            // Fragmentar texto según el ancho asignado a cada columna para evitar sobreposición
+            const dniLines = doc.splitTextToSize(val(v.dni), activeColumns[0].width - 3);
+            const nameLines = doc.splitTextToSize(val(v.fullName), activeColumns[1].width - 3);
+            const originLines = doc.splitTextToSize(val(v.origin), activeColumns[2].width - 3);
+            const ingressLines = doc.splitTextToSize(`${val(v.ingressDate)} ${val(v.ingressTime)}`, activeColumns[3].width - 3);
+            const deptLines = doc.splitTextToSize(val(v.citadelName || v.departmentName), activeColumns[4].width - 3);
+            const authLines = doc.splitTextToSize(val(v.authorizer), activeColumns[5].width - 3);
+            const hoursLines = doc.splitTextToSize(`${val(v.elapsedHours)} h`, activeColumns[6].width - 3);
+            const statusLines = doc.splitTextToSize(statusText, activeColumns[7].width - 3);
+
+            // Determinar la altura dinámica de la fila basada en la columna con más líneas
+            const maxLineCount = Math.max(
+                dniLines.length,
+                nameLines.length,
+                originLines.length,
+                ingressLines.length,
+                deptLines.length,
+                authLines.length,
+                hoursLines.length,
+                statusLines.length
+            );
+
+            const rowHeight = Math.max(5.5, maxLineCount * 3.2 + 1.5);
+
+            // Verificar si la fila cabe en la página actual o requiere nueva página
+            if (y + rowHeight > height - 15) {
                 doc.addPage();
                 drawHeader(true);
                 drawSectionHeader('PERSONAS EN INSTALACIONES (CONTINUACION)');
-
-                // Re-dibujar encabezado tabla
-                doc.setFillColor(38, 35, 58);
-                doc.rect(margin, y, contentWidth, 6, 'F');
-                doc.setTextColor(255, 255, 255);
-                doc.setFont(undefined, 'bold');
-                doc.setFontSize(6);
-                let cX = margin;
-                columns.forEach(col => {
-                    doc.text(col.label, cX + 2, y + 4);
-                    cX += col.width;
-                });
-                y += 6;
+                drawActiveVisitorsTableHeader();
             }
 
+            // Fondo alternado
             if (idx % 2 === 1) {
                 doc.setFillColor(248, 249, 252);
-                doc.rect(margin, y, contentWidth, 5.5, 'F');
+                doc.rect(margin, y, contentWidth, rowHeight, 'F');
             }
 
+            // Borde de la celda
             doc.setDrawColor(230, 230, 238);
-            doc.rect(margin, y, contentWidth, 5.5, 'S');
+            doc.rect(margin, y, contentWidth, rowHeight, 'S');
 
             doc.setTextColor(38, 35, 58);
             doc.setFont(undefined, 'normal');
             doc.setFontSize(6);
 
             let cX = margin;
-            doc.text(val(v.dni), cX + 2, y + 3.8); cX += columns[0].width;
-            doc.text(val(v.fullName), cX + 2, y + 3.8); cX += columns[1].width;
-            doc.text(val(v.origin), cX + 2, y + 3.8); cX += columns[2].width;
-            doc.text(`${val(v.ingressDate)} ${val(v.ingressTime)}`, cX + 2, y + 3.8); cX += columns[3].width;
-            doc.text(val(/*v.citadelName || */v.departmentName), cX + 2, y + 3.8); cX += columns[4].width;
-            doc.text(val(v.authorizer), cX + 2, y + 3.8); cX += columns[5].width;
-            doc.text(`${val(v.elapsedHours)} h`, cX + 2, y + 3.8); cX += columns[6].width;
 
-            let statusText = 'En Curso';
-            doc.setTextColor(47, 155, 126); // Verde
+            // DNI
+            doc.text(dniLines, cX + 2, y + 3.8); cX += activeColumns[0].width;
+
+            // Nombre Completo
+            doc.text(nameLines, cX + 2, y + 3.8); cX += activeColumns[1].width;
+
+            // Origen
+            doc.text(originLines, cX + 2, y + 3.8); cX += activeColumns[2].width;
+
+            // Ingreso
+            doc.text(ingressLines, cX + 2, y + 3.8); cX += activeColumns[3].width;
+
+            // Sede / Depto
+            doc.text(deptLines, cX + 2, y + 3.8); cX += activeColumns[4].width;
+
+            // Autorizado Por
+            doc.text(authLines, cX + 2, y + 3.8); cX += activeColumns[5].width;
+
+            // Horas Adentro
+            doc.text(hoursLines, cX + 2, y + 3.8); cX += activeColumns[6].width;
+
+            // Estado / Alerta
+            doc.setFont(undefined, 'bold');
             if (v.over24Hours) {
-                statusText = '> 24h Alerta';
                 doc.setTextColor(239, 68, 68); // Rojo
             } else if (v.over8Hours) {
-                statusText = '> 8h Alerta';
                 doc.setTextColor(245, 158, 11); // Naranja
+            } else {
+                doc.setTextColor(47, 155, 126); // Verde
             }
-            doc.setFont(undefined, 'bold');
-            doc.text(statusText, cX + 2, y + 3.8);
+            doc.text(statusLines, cX + 2, y + 3.8);
 
-            y += 5.5;
+            y += rowHeight;
         });
     }
 

@@ -636,7 +636,7 @@ export class Dashboard implements NDashbd.IRender {
 
       const [metrics, activeVisitorsCount] = await Promise.all([
         getDashboardMetrics(this.currentPeriod, customerId, this.selectedCitadelId || undefined, this.selectedDepartmentId || undefined),
-        getActiveVisitorsCount(customerId, this.selectedCitadelId || undefined, this.selectedDepartmentId || undefined)
+        500/*getActiveVisitorsCount(customerId, this.selectedCitadelId || undefined, this.selectedDepartmentId || undefined)*/
       ])
 
       const activeVisitors: any[] = []

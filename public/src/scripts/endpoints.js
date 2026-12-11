@@ -143,6 +143,7 @@ export const getFilterEntityData = async (entities, raw) => {
     const res = await fetch(req.url, requestOptions);
     return await res.json()
         .catch(err => new SignIn().signOut());
+    //.catch(err => console.error('Error: ', err));
 };
 export const updateEntity = async (entities, entity, raw) => {
     const URL = `${NetliinksUrl}${entities}/${entity}`;
