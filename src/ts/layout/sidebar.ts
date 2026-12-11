@@ -38,11 +38,11 @@ this.sidebarContainer.innerHTML = `
           <div class="sidebar_header"></div>
 
           <div class="sidebar_items"  style="overflow-y:scroll; height: 100%; <!-- max-height: 45rem; --> ">
-            <!-- <div class="sidebar_item">
+            <div class="sidebar_item">
               <span class="sidebar_item_label" id="render-dashboard">
-                <i class="fa-regular fa-chart-simple"></i> <div class="label">Dashboard</div>
+                <i class="fa-regular fa-chart-simple"></i> <div class="label">Indicadores</div>
               </span>
-            </div> -->
+            </div>
 
             <div class="sidebar_item">
               <span class="sidebar_item_label">
@@ -219,11 +219,11 @@ this.sidebarContainer.innerHTML = `
           <div class="sidebar_header"></div>
 
           <div class="sidebar_items"  style="overflow-y:scroll; height: 100%; <!-- max-height: 45rem; --> ">
-            <!-- <div class="sidebar_item">
+            <div class="sidebar_item">
               <span class="sidebar_item_label" id="render-dashboard">
-                <i class="fa-regular fa-chart-simple"></i> <div class="label">Dashboard</div>
+                <i class="fa-regular fa-chart-simple"></i> <div class="label">Indicadores</div>
               </span>
-            </div> -->
+            </div>
 
             <div class="sidebar_item">
               <span class="sidebar_item_label">
@@ -285,6 +285,12 @@ this.sidebarContainer.innerHTML = `
                 <div class="sidebar_subitem" id="render-vehiculars">
                   <span class="sidebar_subitem_label">
                     <i class="fa-regular fa-car"></i> <div class="label">Ingreso Vehicular</div>
+                  </span>
+                </div>
+
+                <div class="sidebar_subitem" id="render-routines">
+                  <span class="sidebar_subitem_label">
+                    <i class="fa-regular fa-clipboard-list"></i> <div class="label">Rutinas</div>
                   </span>
                 </div>
               </div>
@@ -397,11 +403,11 @@ this.sidebarContainer.innerHTML = `
     }
 
     public renders(): void {
-        /*document.getElementById('render-dashboard')?.addEventListener('click', () => {
+        document.getElementById('render-dashboard')?.addEventListener('click', () => {
           // @ts-ignore
           clearTimeout(Config.timeOut);
             new Dashboard().render()
-        })*/
+        })
 
         document.getElementById('render-clients')?.addEventListener('click', (): void => {
           // @ts-ignore
@@ -489,7 +495,13 @@ this.sidebarContainer.innerHTML = `
         document.getElementById('render-routineDetails')?.addEventListener('click', () => {
           // @ts-ignore
           clearTimeout(Config.timeOut);
-          new RoutineRegisters().render(Config.offset, Config.currentPage, "", 0, "Todos");
+          new RoutineRegisters().render(Config.offset, Config.currentPage, "");
+        });
+
+        document.getElementById('render-routines')?.addEventListener('click', () => {
+          // @ts-ignore
+          clearTimeout(Config.timeOut);
+          new RoutineRegisters().render(Config.offset, Config.currentPage, "");
         });
 
         document.getElementById('render-announcements-view')?.addEventListener('click', (): void => {

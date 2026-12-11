@@ -398,3 +398,51 @@ export const saveReportLogo = async (logoBase64: string, businessId: string): Pr
     }
     return await response.json();
 };
+
+export const getDashboardMetrics = async (period: string = 'TODAY', customerId?: string, citadelId?: string, departmentId?: string): Promise<any> => {
+    const params = new URLSearchParams();
+    params.append('period', period);
+    if (customerId) params.append('customerId', customerId);
+    if (citadelId) params.append('citadelId', citadelId);
+    if (departmentId) params.append('departmentId', departmentId);
+
+    const url = `${NetliinkBase}rest/netvisitors/dashboard?${params.toString()}`;
+    return await getData(url);
+};
+
+export const getActiveVisitors = async (
+    customerId?: string,
+    citadelId?: string,
+    departmentId?: string,
+    offset: number = 0,
+    limit: number = 50,
+    search?: string
+): Promise<any> => {
+    const params = new URLSearchParams();
+    if (customerId) params.append('customerId', customerId);
+    if (citadelId) params.append('citadelId', citadelId);
+    if (departmentId) params.append('departmentId', departmentId);
+    params.append('offset', offset.toString());
+    params.append('limit', limit.toString());
+    if (search && search.trim()) params.append('search', search.trim());
+
+    const url = `${NetliinkBase}rest/netvisitors/dashboard/active-visitors?${params.toString()}`;
+    return await getData(url);
+};
+
+export const getActiveVisitorsCount = async (
+    customerId?: string,
+    citadelId?: string,
+    departmentId?: string,
+    search?: string
+): Promise<number> => {
+    const params = new URLSearchParams();
+    if (customerId) params.append('customerId', customerId);
+    if (citadelId) params.append('citadelId', citadelId);
+    if (departmentId) params.append('departmentId', departmentId);
+    if (search && search.trim()) params.append('search', search.trim());
+
+    const url = `${NetliinkBase}rest/netvisitors/dashboard/active-visitors/count?${params.toString()}`;
+    const res = await getData(url);
+    return typeof res === 'number' ? res : Number(res || 0);
+};

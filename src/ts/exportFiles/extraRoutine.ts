@@ -185,3 +185,318 @@ export const exportRoutinePdf = async (ar:any, start:any, end:any) => {
     doc.save(title);
 
 }
+
+// Generador vigente: A4 horizontal para preservar toda la información de la rutina.
+export const exportRoutinePdf2 = async (ar: any, _users: any, flipImage: any, index = 1, total = 1) => {
+    const logoInfo = await getReportLogoInfo();
+    // @ts-ignore
+    window.jsPDF = window.jspdf.jsPDF;
+    // @ts-ignore
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const rows = Array.isArray(ar) ? ar : [];
+    const images: any = [];
+    const PAGE_WIDTH = 297;
+    const MARGIN = 10;
+    const CONTENT_WIDTH = 277;
+    const TABLE_BOTTOM = 198;
+    const NAVY = [15, 45, 82];
+    const BLUE = [29, 78, 216];
+    const BORDER = [229, 231, 235];
+    const MUTED = [107, 114, 128];
+    const TEXT = [55, 65, 81];
+    const SUCCESS = [21, 128, 61];
+    const DANGER = [220, 38, 38];
+    const lineHeight = 3.4;
+    const cellPadding = 2;
+    const clean = (value: any) => String(value ?? '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+    const getLines = (value: any, width: any) => {
+        const lines = doc.splitTextToSize(clean(value) || '-', width);
+        return Array.isArray(lines) ? lines : [lines];
+    };
+    const getHeight = (lines: any) => Math.max(1, lines.length) * lineHeight + (cellPadding * 2);
+    const formatTime = (value: any) => {
+        const text = clean(value);
+        const match = text.match(/(\d{2}:\d{2})(?::\d{2})?$/);
+        return match ? match[1] : (text || '-');
+    };
+    const first = rows[0] || {};
+    const noCumplidos = rows.filter((row) => clean(row?.estado).toLowerCase() === 'no cumplido').length;
+    const cumplidos = rows.length - noCumplidos;
+    const evidenceCount = rows.filter((row) => Boolean(row?.imagen)).length;
+    const generatedAt = new Date().toLocaleString('es-EC', {
+        day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
+    });
+    let page = 1;
+
+    const drawFooter = (pageNumber: any, totalPages: any) => {
+        doc.setFillColor(248, 250, 252);
+        doc.rect(MARGIN, 200, CONTENT_WIDTH, 7, 'F');
+        doc.setDrawColor(241, 245, 249);
+        doc.line(MARGIN, 200, PAGE_WIDTH - MARGIN, 200);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7);
+        doc.setTextColor(...MUTED);
+        doc.text('Reporte de Rutina · NetGuard', MARGIN + 3, 204.5);
+        doc.text(`Página ${pageNumber} de ${totalPages}`, PAGE_WIDTH / 2, 204.5, { align: 'center' });
+        doc.text('info@netliinks.com · netliinks.com/netguard', PAGE_WIDTH - MARGIN - 3, 204.5, { align: 'right' });
+    };
+
+    const drawHeader = (continuation = false) => {
+        doc.setFillColor(...NAVY);
+        doc.rect(MARGIN, 5, CONTENT_WIDTH, 1.5, 'F');
+        drawReportLogo(doc, logoInfo, MARGIN + 4, 10, 40, 8);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(12);
+        doc.setTextColor(...NAVY);
+        doc.text(continuation ? 'REPORTE DE RUTINA - CONTINUACIÓN' : 'REPORTE DE RUTINA', PAGE_WIDTH / 2, 14, { align: 'center' });
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(...MUTED);
+        doc.text(continuation ? `${clean(first.rutina)} · ${clean(first.cliente)}` : 'Evidencia de rutina', PAGE_WIDTH / 2, 18, { align: 'center' });
+        doc.text(`Generado: ${generatedAt}`, PAGE_WIDTH - MARGIN, 15, { align: 'right' });
+        doc.setDrawColor(...BORDER);
+        doc.line(MARGIN, 23, PAGE_WIDTH - MARGIN, 23);
+    };
+
+    const drawSection = (title: any, y: any, note = '') => {
+        doc.setFillColor(...BLUE);
+        doc.rect(MARGIN, y, 1.2, 4, 'F');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9);
+        doc.setTextColor(...NAVY);
+        doc.text(title, MARGIN + 3, y + 3);
+        if (note) {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8);
+            doc.setTextColor(...MUTED);
+            doc.text(note, PAGE_WIDTH - MARGIN, y + 3, { align: 'right' });
+        }
+    };
+
+    const drawInfoCell = (x: any, y: any, width: any, label: any, value: any) => {
+        doc.setFillColor(241, 245, 249);
+        doc.setDrawColor(...BORDER);
+        doc.rect(x, y, 27, 9, 'FD');
+        doc.setFillColor(255, 255, 255);
+        doc.rect(x + 27, y, width - 27, 9, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.3);
+        doc.setTextColor(...MUTED);
+        doc.text(label.toUpperCase(), x + 2, y + 5.4);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.7);
+        doc.setTextColor(...TEXT);
+        doc.text(getLines(value, width - 31).slice(0, 2), x + 29, y + 3.7);
+    };
+
+    const columns = [
+        { key: 'number', title: ['#'], width: 8 },
+        { key: 'date', title: ['FECHA /', 'HORA'], width: 26 },
+        { key: 'location', title: ['UBICACIÓN'], width: 45 },
+        { key: 'guard', title: ['GUARDIA'], width: 50 },
+        { key: 'detail', title: ['DETALLE'], width: 84 },
+        { key: 'status', title: ['MARCACIÓN'], width: 25 },
+        { key: 'coordinates', title: ['COORDENADAS', 'GPS'], width: 39 }
+    ];
+    const columnX = (() => {
+        let x = MARGIN;
+        return columns.map((column) => {
+            const start = x;
+            x += column.width;
+            return start;
+        });
+    })();
+
+    const drawTableHeader = (y: any) => {
+        doc.setFillColor(...NAVY);
+        doc.setDrawColor(...NAVY);
+        doc.rect(MARGIN, y, CONTENT_WIDTH, 9, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.2);
+        doc.setTextColor(255, 255, 255);
+        columns.forEach((column, columnIndex) => {
+            const center = columnX[columnIndex] + (column.width / 2);
+            doc.text(column.title, center, column.title.length > 1 ? y + 3.2 : y + 5.3, { align: 'center' });
+            if (columnIndex > 0) doc.line(columnX[columnIndex], y, columnX[columnIndex], y + 9);
+        });
+    };
+
+    const drawCell = (lines: any, x: any, y: any, width: any, rowHeight: any, options: any = {}) => {
+        const values = Array.isArray(lines) ? lines : getLines(lines, width - (cellPadding * 2));
+        const firstLineY = y + (rowHeight - (values.length * lineHeight)) / 2 + 2.2;
+        doc.setFont('helvetica', options.bold ? 'bold' : 'normal');
+        doc.setFontSize(options.size ?? 7.4);
+        doc.setTextColor(...(options.color ?? TEXT));
+        values.forEach((line, lineIndex) => {
+            doc.text(line, options.align === 'center' ? x + (width / 2) : x + cellPadding, firstLineY + (lineIndex * lineHeight), { align: options.align ?? 'left' });
+        });
+    };
+
+    const addTablePage = () => {
+        doc.addPage();
+        page += 1;
+        drawHeader(true);
+        drawSection('BITÁCORA DE RUTINAS', 29, `${rows.length} registros · ${evidenceCount} evidencias`);
+        drawTableHeader(35);
+        return 44;
+    };
+
+    drawHeader();
+    // @ts-ignore
+    const selectedStatus = document.getElementById('status-export')?.value ?? 'Todos';
+    const summaryItems = selectedStatus === 'Marcadas'
+        ? [{ value: rows.length, label: 'REGISTROS', color: NAVY }, { value: cumplidos, label: 'CUMPLIDOS', color: SUCCESS }]
+        : selectedStatus === 'NoMarcadas'
+            ? [{ value: rows.length, label: 'REGISTROS', color: NAVY }, { value: noCumplidos, label: 'NO MARCADOS', color: DANGER }]
+            : [
+                { value: rows.length, label: 'REGISTROS', color: NAVY },
+                { value: cumplidos, label: 'CUMPLIDOS', color: SUCCESS },
+                { value: noCumplidos, label: 'NO MARCADOS', color: DANGER }
+            ];
+    doc.setDrawColor(...BORDER);
+    doc.rect(MARGIN, 28, CONTENT_WIDTH, 15, 'S');
+    const summaryWidth = CONTENT_WIDTH / summaryItems.length;
+    summaryItems.forEach((item, itemIndex) => {
+        const center = MARGIN + (summaryWidth * itemIndex) + (summaryWidth / 2);
+        if (itemIndex > 0) doc.line(MARGIN + (summaryWidth * itemIndex), 28, MARGIN + (summaryWidth * itemIndex), 43);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(16);
+        doc.setTextColor(...item.color);
+        doc.text(String(item.value), center, 34.5, { align: 'center' });
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.2);
+        doc.setTextColor(...MUTED);
+        doc.text(item.label, center, 39.5, { align: 'center' });
+    });
+
+    drawSection('DETALLE DEL SERVICIO', 48);
+    drawInfoCell(MARGIN, 54, 136, 'Rutina', first.rutina);
+    drawInfoCell(151, 54, 136, 'Cliente', first.cliente);
+    drawInfoCell(MARGIN, 63, 136, 'Fecha inicial', first.inicio);
+    drawInfoCell(151, 63, 136, 'Fecha final', first.fin);
+
+    let row = 78;
+    drawSection('BITÁCORA DE RUTINAS', row, `${rows.length} registros · ${evidenceCount} evidencias`);
+    row += 6;
+    drawTableHeader(row);
+    row += 9;
+
+    rows.forEach((detail, rowIndex) => {
+        const status = clean(detail?.estado) || '-';
+        const failed = status.toLowerCase() === 'no cumplido';
+        const date = failed && clean(detail?.fechaObjetivo) ? clean(detail.fechaObjetivo) : clean(detail?.fecha);
+        const time = failed && clean(detail?.horaObjetivo) ? formatTime(detail.horaObjetivo) : formatTime(detail?.hora);
+        const location = clean(detail?.ubicacion) || 'Sin ubicación';
+        const guard = failed ? 'Sin marcación' : (clean(detail?.usuario) || '-');
+        const observation = failed ? (clean(detail?.observacion) || 'Sin marcación registrada') : (clean(detail?.observacion) || '-');
+        const coordinates = clean(detail?.cords);
+        const cells = [
+            [String(detail?.imageTag ?? rowIndex + 1)],
+            [date || '-', time],
+            getLines(location, columns[2].width - 4),
+            getLines(guard, columns[3].width - 4),
+            getLines(observation, columns[4].width - 4),
+            [failed ? 'NO MARCÓ' : status.toUpperCase()],
+            failed || !coordinates ? [failed ? 'NO MARCÓ' : '-'] : getLines(coordinates.replace(/,/g, ', '), columns[6].width - 4)
+        ];
+        const rowHeight = Math.max(13, ...cells.map((lines) => getHeight(lines)));
+        if (row + rowHeight > TABLE_BOTTOM) row = addTablePage();
+        if (detail?.imagen) images.push({ ...detail, imageTag: detail.imageTag ?? rowIndex + 1, estado: status });
+        doc.setFillColor(...(failed ? [254, 242, 242] : (rowIndex % 2 === 0 ? [255, 255, 255] : [248, 250, 252])));
+        doc.setDrawColor(...(failed ? [254, 202, 202] : BORDER));
+        doc.rect(MARGIN, row, CONTENT_WIDTH, rowHeight, 'FD');
+        columns.forEach((column, columnIndex) => {
+            if (columnIndex > 0) doc.line(columnX[columnIndex], row, columnX[columnIndex], row + rowHeight);
+            const isStatus = column.key === 'status';
+            const isCoordinates = column.key === 'coordinates';
+            drawCell(cells[columnIndex], columnX[columnIndex], row, column.width, rowHeight, {
+                align: ['number', 'date', 'status', 'coordinates'].includes(column.key) ? 'center' : 'left',
+                bold: isStatus || (failed && column.key === 'guard'),
+                color: failed && (isStatus || isCoordinates) ? DANGER : TEXT,
+                size: isCoordinates ? 6.9 : 7.4
+            });
+        });
+        if (!failed && coordinates) {
+            doc.link(columnX[6], row, columns[6].width, rowHeight, {
+                url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(coordinates)}`
+            });
+        }
+        row += rowHeight;
+    });
+
+    if (images.length) {
+        const photoCardWidth = 63;
+        const photoCardHeight = 45;
+        const photoImageHeight = 34;
+        const photoGap = 6;
+        const startPhotoPage = (continuation = false) => {
+            doc.addPage();
+            page += 1;
+            drawHeader(true);
+            row = 29;
+            drawSection(continuation ? 'ANEXO FOTOGRÁFICO - CONTINUACIÓN' : 'ANEXO FOTOGRÁFICO', row, `${images.length} fotografías · Evidencias de rutina`);
+            row += 7;
+        };
+        if (row + photoCardHeight + 12 > TABLE_BOTTOM) {
+            startPhotoPage();
+        } else {
+            row += 7;
+            drawSection('ANEXO FOTOGRÁFICO', row, `${images.length} fotografías · Evidencias de rutina`);
+            row += 7;
+        }
+        let column = MARGIN;
+        images.forEach((image: any, imageIndex: any) => {
+            if (row + photoCardHeight > TABLE_BOTTOM) {
+                startPhotoPage(true);
+                column = MARGIN;
+            }
+            const failed = clean(image.estado).toLowerCase() === 'no cumplido';
+            doc.setDrawColor(...(failed ? [254, 202, 202] : BORDER));
+            doc.roundedRect(column, row, photoCardWidth, photoCardHeight, 1.5, 1.5, 'S');
+            try {
+                if (flipImage) {
+                    doc.addImage(image.imagen, 'JPEG', column + 0.5, row + 0.5 - (photoCardWidth - 1), photoImageHeight, photoCardWidth - 1, null, null, -90);
+                } else {
+                    doc.addImage(image.imagen, 'JPEG', column + 0.5, row + 0.5, photoCardWidth - 1, photoImageHeight);
+                }
+            } catch (_) {
+                doc.setFillColor(243, 244, 246);
+                doc.rect(column + 0.5, row + 0.5, photoCardWidth - 1, photoImageHeight, 'F');
+                doc.setFont('helvetica', 'italic');
+                doc.setFontSize(7.5);
+                doc.setTextColor(...MUTED);
+                doc.text('Sin imagen adjunta', column + (photoCardWidth / 2), row + (photoImageHeight / 2) + 2, { align: 'center' });
+            }
+            const detailY = row + photoImageHeight + 0.5;
+            doc.setFillColor(...(failed ? [254, 242, 242] : [248, 250, 252]));
+            doc.rect(column + 0.5, detailY, photoCardWidth - 1, photoCardHeight - photoImageHeight - 1, 'F');
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(7);
+            doc.setTextColor(...(failed ? DANGER : TEXT));
+            doc.text(`Foto ${image.imageTag} · ${formatTime(image.hora)}`, column + 3, detailY + 5.5);
+            if (clean(image.cords)) {
+                doc.setFont('helvetica', 'normal');
+                doc.setTextColor(...BLUE);
+                doc.text('Ver mapa', column + photoCardWidth - 4, detailY + 5.5, { align: 'right' });
+                doc.link(column + photoCardWidth - 20, detailY + 1, 17, 5, { url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(clean(image.cords))}` });
+            }
+            column += photoCardWidth + photoGap;
+            if (column + photoCardWidth > PAGE_WIDTH - MARGIN || imageIndex === images.length - 1) {
+                column = MARGIN;
+                row += photoCardHeight + 4;
+            }
+        });
+    }
+
+    const totalPages = doc.getNumberOfPages();
+    for (let pageNumber = 1; pageNumber <= totalPages; pageNumber += 1) {
+        doc.setPage(pageNumber);
+        drawFooter(pageNumber, totalPages);
+    }
+    const today = new Date();
+    const routineName = clean(first.rutina).replace(/\s+/g, '_');
+    const title = `Reporte_de_Rutina_${routineName}_${today.getDate()}_${today.getMonth() + 1}_${today.getFullYear()}.pdf`;
+
+    doc.save(title);
+    return { allSucceeded: true, isDownload: true };
+};

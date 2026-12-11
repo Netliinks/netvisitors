@@ -348,3 +348,44 @@ export const saveReportLogo = async (logoBase64, businessId) => {
     }
     return await response.json();
 };
+export const getDashboardMetrics = async (period = 'TODAY', customerId, citadelId, departmentId) => {
+    const params = new URLSearchParams();
+    params.append('period', period);
+    if (customerId)
+        params.append('customerId', customerId);
+    if (citadelId)
+        params.append('citadelId', citadelId);
+    if (departmentId)
+        params.append('departmentId', departmentId);
+    const url = `${NetliinkBase}rest/netvisitors/dashboard?${params.toString()}`;
+    return await getData(url);
+};
+export const getActiveVisitors = async (customerId, citadelId, departmentId, offset = 0, limit = 50, search) => {
+    const params = new URLSearchParams();
+    if (customerId)
+        params.append('customerId', customerId);
+    if (citadelId)
+        params.append('citadelId', citadelId);
+    if (departmentId)
+        params.append('departmentId', departmentId);
+    params.append('offset', offset.toString());
+    params.append('limit', limit.toString());
+    if (search && search.trim())
+        params.append('search', search.trim());
+    const url = `${NetliinkBase}rest/netvisitors/dashboard/active-visitors?${params.toString()}`;
+    return await getData(url);
+};
+export const getActiveVisitorsCount = async (customerId, citadelId, departmentId, search) => {
+    const params = new URLSearchParams();
+    if (customerId)
+        params.append('customerId', customerId);
+    if (citadelId)
+        params.append('citadelId', citadelId);
+    if (departmentId)
+        params.append('departmentId', departmentId);
+    if (search && search.trim())
+        params.append('search', search.trim());
+    const url = `${NetliinkBase}rest/netvisitors/dashboard/active-visitors/count?${params.toString()}`;
+    const res = await getData(url);
+    return typeof res === 'number' ? res : Number(res || 0);
+};

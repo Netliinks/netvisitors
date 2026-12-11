@@ -24,4 +24,6 @@ export const Config = {
         return allowedIds.includes(customerId);
     },
     minLengthPassword: 4,
+    currentScreen: null,
+    backgroundTasks: [],
 };

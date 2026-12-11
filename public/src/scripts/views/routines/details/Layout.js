@@ -8,23 +8,23 @@ export const UIContentLayout = `
         <div class="datatable_header">
             <div class="datatable_title"><h1 id="view-title"></h1></div>
             <div class="datatable_tools" id="datatable-tools">
-                <select name="status-search" id="status-search">
-                    <option value="Todos" selected>Estado: Todos</option>
-                    <option value="Marcadas">Estado: Marcadas</option>
-                    <option value="NoMarcadas">Estado: No Marcadas</option>
-                </select>
                 <input type="search" class="search_input" placeholder="Buscar" id="search">
                 <button
                     class="datatable_button add_user"
                     id="btnSearch">
                     <i class="fa-solid fa-search"></i>
                 </button>
-                <button class="datatable_button import_user" id="export-entities">Exportar</button>
+                <button class="datatable_button add_user" id="generate-entities" title="Generar reportes">
+                    <i class="fa-solid fa-file-export"></i>&nbsp; Generar
+                </button>
             </div>
         </div>
 
         <table class="datatable_content">
         <thead><tr>
+            <th><span data-type="customer">
+            Empresa <i class="fa-regular fa-filter"></i>
+            </span></th>
 
             <th><span data-type="routine">
             Rutina <i class="fa-regular fa-filter"></i>
@@ -128,6 +128,23 @@ export const UIRightSidebar = `
         <div class="input_detail">
             <label for="target-status"><i class="fa-solid fa-gear"></i></label>
             <input type="status" id="target-status" class="input_filled" readonly>
+        </div>
+        <br>
+        <h3>Consola</h3>
+        <br>
+        <div class="input_detail">
+            <label for="console-date"><i class="fa-solid fa-calendar"></i></label>
+            <input type="date" id="console-date" class="input_filled" readonly>
+        </div>
+        <br>
+        <div class="input_detail">
+            <label for="console-time"><i class="fa-solid fa-clock"></i></label>
+            <input type="time" id="console-time" class="input_filled" readonly>
+        </div>
+        <br>
+        <div class="input_detail">
+            <label for="console-author"><i class="fa-solid fa-user"></i></label>
+            <input type="text" id="console-author" class="input_filled" readonly>
         </div>
         <br>
         <h3>Tiempo Objetivo Desde</h3>

@@ -5,10 +5,11 @@
 //
 import { Config } from "../../../Configs.js";
 import { getEntityData, getUserInfo, getFile, getFilterEntityData, getFilterEntityCount } from "../../../endpoints.js";
-import { CloseDialog, renderRightSidebar, drawTagsIntoTables, filterDataByHeaderType, inputObserver, pageNumbers, fillBtnPagination, calculateLine } from "../../../tools.js";
+import { CloseDialog, renderRightSidebar, drawTagsIntoTables, filterDataByHeaderType, inputObserver, pageNumbers, fillBtnPagination, calculateLine, generateRoutineReportXlsx, sleep, buildDateAndTimeRange } from "../../../tools.js";
 import { UIContentLayout, UIRightSidebar } from "./Layout.js";
 import { UITableSkeletonTemplate } from "./Template.js";
-import { exportRoutineDetailCsv, exportRoutineDetailPdf, exportRoutineDetailXls } from "../../../exportFiles/routines_details.js";
+import { exportRoutinePdf2 } from "../../../exportFiles/extraRoutine.js";
+import { TaskManager } from "../../../TaskManager.js";
 // Local configs
 const tableRows = Config.tableRows;
 let currentPage = Config.currentPage;
@@ -23,104 +24,196 @@ let infoPage = {
     table: "RoutineRegister",
     newRegister: false,
     countNewRegister: 0,
-    statusSearch: "Todos"
+    newData: [],
+    lastCreatedDate: undefined,
 };
-let dataPage;
+let dataPage = [];
 let raw;
 const currentBusiness = async () => {
     const currentUser = await getUserInfo();
     const business = await getEntityData('User', `${currentUser.attributes.id}`);
     return business;
 };
-const GetRoutinesDetails = async () => {
+const GetRoutinesDetails = async (forceReloadPage1 = false) => {
     //const notesRaw = await getEntitiesData('RoutineRegister');
     //const notes = notesRaw.filter((data) => data.customer?.id === `${customerId}`);
     infoPage.counter = 10;
     // @ts-ignore
     clearTimeout(Config.timeOut);
+    infoPage.newData = [];
+    infoPage.countNewRegister = 0;
     let status = false;
     let condition = '<>';
-    if (infoPage.statusSearch == 'Marcadas') {
-        status = true;
-    }
-    else if (infoPage.statusSearch == 'NoMarcadas') {
-        status = true;
-        condition = '=';
-    }
-    raw = JSON.stringify({
-        "filter": {
+    const baseConditions = [
+        {
+            "property": "customer.id",
+            "operator": "=",
+            "value": `${customerId}`
+        },
+        {
+            "property": "routineState.name",
+            "operator": `${condition}`,
+            "value": `${'No cumplido'}`
+        }
+    ];
+    // Agregar condiciones OR si hay búsqueda
+    if (infoPage.search?.trim() != '') {
+        baseConditions.unshift({
+            // @ts-ignore
+            "group": "OR",
             "conditions": [
                 {
-                    "property": "customer.id",
-                    "operator": "=",
-                    "value": `${customerId}`
+                    "property": "user.username",
+                    "operator": "contains",
+                    "value": `${infoPage.search.trim().toLowerCase()}`
                 },
                 {
-                    "property": "routineState.name",
-                    "operator": `${condition}`,
-                    "value": `${status ? 'No cumplido' : ""}`
+                    "property": "user.firstName",
+                    "operator": "contains",
+                    "value": `${infoPage.search.trim().toLowerCase()}`
+                },
+                {
+                    "property": "user.lastName",
+                    "operator": "contains",
+                    "value": `${infoPage.search.trim().toLowerCase()}`
+                },
+                {
+                    "property": "routine.name",
+                    "operator": "contains",
+                    "value": `${infoPage.search.trim().toLowerCase()}`
+                },
+                {
+                    "property": "routineSchedule.name",
+                    "operator": "contains",
+                    "value": `${infoPage.search.trim().toLowerCase()}`
                 }
-            ],
+            ]
+        });
+    }
+    raw = {
+        "filter": {
+            "conditions": baseConditions
         },
         sort: "-createdDate",
         limit: Config.tableRows,
         offset: infoPage.offset,
         fetchPlan: 'full',
-    });
-    if (infoPage.search != "") {
-        raw = JSON.stringify({
-            "filter": {
-                "conditions": [
+    };
+    if (dataPage.length == 0 || infoPage.offset != 0 || forceReloadPage1) {
+        infoPage.count = await getFilterEntityCount("RoutineRegister", JSON.stringify(raw));
+        dataPage = await getFilterEntityData("RoutineRegister", JSON.stringify(raw));
+        if (infoPage.offset == 0 && dataPage.length > 0) {
+            let latestTs = infoPage.lastCreatedDate ? new Date(infoPage.lastCreatedDate).getTime() : 0;
+            let latestDate = infoPage.lastCreatedDate;
+            dataPage.forEach((record) => {
+                if (record?.createdDate) {
+                    const createdTs = new Date(record.createdDate).getTime();
+                    if (createdTs > latestTs) {
+                        latestTs = createdTs;
+                        latestDate = record.createdDate;
+                    }
+                }
+                if (record?.lastModifiedDate) {
+                    const modifiedTs = new Date(record.lastModifiedDate).getTime();
+                    if (modifiedTs > latestTs) {
+                        latestTs = modifiedTs;
+                        latestDate = record.lastModifiedDate;
+                    }
+                }
+            });
+            infoPage.lastCreatedDate = latestDate;
+        }
+    }
+    else if (infoPage.offset == 0 && infoPage.lastCreatedDate) {
+        const query = {
+            ...raw,
+            filter: {
+                ...raw.filter,
+                conditions: [
+                    ...raw.filter.conditions,
                     {
                         "group": "OR",
                         "conditions": [
                             {
-                                "property": "user.username",
-                                "operator": "contains",
-                                "value": `${infoPage.search.toLowerCase()}`
+                                "property": "createdDate",
+                                "operator": ">",
+                                "value": `${infoPage.lastCreatedDate}`
                             },
                             {
-                                "property": "user.firstName",
-                                "operator": "contains",
-                                "value": `${infoPage.search.toLowerCase()}`
-                            },
-                            {
-                                "property": "user.lastName",
-                                "operator": "contains",
-                                "value": `${infoPage.search.toLowerCase()}`
-                            },
-                            {
-                                "property": "routine.name",
-                                "operator": "contains",
-                                "value": `${infoPage.search.toLowerCase()}`
-                            },
-                            {
-                                "property": "routineSchedule.name",
-                                "operator": "contains",
-                                "value": `${infoPage.search.toLowerCase()}`
+                                "property": "lastModifiedDate",
+                                "operator": ">",
+                                "value": `${infoPage.lastCreatedDate}`
                             }
                         ]
-                    },
-                    {
-                        "property": "customer.id",
-                        "operator": "=",
-                        "value": `${customerId}`
-                    },
-                    {
-                        "property": "routineState.name",
-                        "operator": `${condition}`,
-                        "value": `${status ? 'No cumplido' : ""}`
                     }
                 ]
-            },
-            sort: "-createdDate",
-            limit: Config.tableRows,
-            offset: infoPage.offset,
-            fetchPlan: 'full',
-        });
+            }
+        };
+        infoPage.newData = await getFilterEntityData("RoutineRegister", JSON.stringify(query));
     }
-    infoPage.count = await getFilterEntityCount("RoutineRegister", raw);
-    dataPage = await getFilterEntityData("RoutineRegister", raw);
+    // Check if there are new records to add or existing records to update
+    if (infoPage.offset == 0 && infoPage.newData.length > 0) {
+        let addedCount = 0;
+        let newestCreatedDate = infoPage.lastCreatedDate;
+        let newestModifiedDate = infoPage.lastCreatedDate;
+        let hasUpdates = false;
+        infoPage.newData.forEach((newRecord) => {
+            const existingIndex = dataPage.findIndex((item) => item?.id === newRecord?.id);
+            const recordExists = existingIndex >= 0;
+            if (recordExists) {
+                hasUpdates = true;
+                dataPage[existingIndex] = newRecord;
+                if (newRecord?.lastModifiedDate) {
+                    const modifiedTs = new Date(newRecord.lastModifiedDate).getTime();
+                    const currentTs = newestModifiedDate ? new Date(newestModifiedDate).getTime() : 0;
+                    if (modifiedTs > currentTs) {
+                        newestModifiedDate = newRecord.lastModifiedDate;
+                    }
+                }
+                return;
+            }
+            const currentTs = infoPage.lastCreatedDate ? new Date(infoPage.lastCreatedDate).getTime() : 0;
+            const createdTs = newRecord?.createdDate ? new Date(newRecord.createdDate).getTime() : 0;
+            const isReallyNew = newRecord?.createdDate && createdTs > currentTs;
+            if (!isReallyNew) {
+                // Si no existe en dataPage y no es un registro nuevo, no lo agregamos.
+                if (newRecord?.lastModifiedDate) {
+                    const modifiedTs = new Date(newRecord.lastModifiedDate).getTime();
+                    const currentModifiedTs = newestModifiedDate ? new Date(newestModifiedDate).getTime() : 0;
+                    if (modifiedTs > currentModifiedTs) {
+                        newestModifiedDate = newRecord.lastModifiedDate;
+                    }
+                }
+                return;
+            }
+            dataPage.unshift(newRecord);
+            addedCount += 1;
+            if (createdTs > (newestCreatedDate ? new Date(newestCreatedDate).getTime() : 0)) {
+                newestCreatedDate = newRecord.createdDate;
+            }
+        });
+        infoPage.countNewRegister += addedCount;
+        if (infoPage.offset == 0) {
+            // Limit dataPage size to tableRows when on page 1
+            if (dataPage.length > tableRows) {
+                dataPage.splice(tableRows);
+            }
+            let latestTs = infoPage.lastCreatedDate ? new Date(infoPage.lastCreatedDate).getTime() : 0;
+            let latestDate = infoPage.lastCreatedDate;
+            if (newestCreatedDate && new Date(newestCreatedDate).getTime() > latestTs) {
+                latestTs = new Date(newestCreatedDate).getTime();
+                latestDate = newestCreatedDate;
+            }
+            if (newestModifiedDate && new Date(newestModifiedDate).getTime() > latestTs) {
+                latestTs = new Date(newestModifiedDate).getTime();
+                latestDate = newestModifiedDate;
+            }
+            if (latestDate) {
+                infoPage.lastCreatedDate = latestDate;
+            }
+        }
+        //console.log("Adding new records:", dataPage)
+    }
     return dataPage;
 };
 export class RoutineRegisters {
@@ -156,290 +249,287 @@ export class RoutineRegisters {
                 editor.style.display = 'flex';
             });
         };
-        this.export = () => {
-            const exportNotes = document.getElementById('export-entities');
-            exportNotes.addEventListener('click', async () => {
-                this.siebarDialogContainer.innerHTML = '';
-                this.siebarDialogContainer.style.display = 'flex';
+        this.generate = () => {
+            const generateButton = document.getElementById('generate-entities');
+            generateButton.addEventListener('click', async () => {
+                if (Config.backgroundTasks.some((task) => task.status === 'running')) {
+                    alert("Ya hay una tarea en progreso");
+                    return;
+                }
                 this.siebarDialogContainer.innerHTML = `
-                        <div class="entity_editor" id="entity-editor">
+                    <div class="entity_editor" id="entity-editor">
                         <div class="entity_editor_header">
                             <div class="user_info">
-                            <div class="avatar"><i class="fa-regular fa-file-export"></i></div>
-                            <h1 class="entity_editor_title">Exportar<br><small>Datos</small></h1>
+                                <div class="avatar"><i class="fa-regular fa-file-export"></i></div>
+                                <h1 class="entity_editor_title">Generar Reporte<br><small>Descarga local</small></h1>
                             </div>
-
                             <button class="btn btn_close_editor" id="close"><i class="fa-solid fa-x"></i></button>
                         </div>
-
-                        <!-- EDITOR BODY -->
                         <div class="entity_editor_body">
                             <div class="material_input">
-                                <label for="status-export">Estados de rutina</label>
-                                <br>
-                                <br>
-                                <select name="status-export" id="status-export">
-                                    <option value="Todos" selected>Todos</option>
-                                    <option value="Marcadas">Marcadas</option>
-                                    <option value="NoMarcadas">No Marcadas</option>
+                                <label for="export-format">Formato de archivo</label><br><br>
+                                <select name="export-format" id="export-format">
+                                    <option value="pdf" selected>PDF (con imagenes)</option>
+                                    <option value="excel">Excel (solo datos)</option>
                                 </select>
-                            </div>
-                            <br>
-                            <br>
-                            <br>
+                            </div><br>
+                            <div class="input_checkbox" id="flip-image-container">
+                                <label><input type="checkbox" class="checkbox" id="entity-flip-image"> Girar Imagenes (PDF)</label>
+                            </div><br>
                             <div class="form_group">
                                 <div class="form_input">
                                     <label class="form_label" for="start-date">Desde:</label>
                                     <input type="date" class="input_date input_date-start" id="start-date" name="start-date">
                                 </div>
-                
                                 <div class="form_input">
                                     <label class="form_label" for="end-date">Hasta:</label>
                                     <input type="date" class="input_date input_date-end" id="end-date" name="end-date">
                                 </div>
-
+                            </div><br>
+                            <div class="form_group">
+                                <div class="form_input">
+                                    <label class="form_label" for="start-time">Hora Inicio:</label>
+                                    <input type="time" class="input_time" id="start-time" name="start-time">
+                                </div>
+                                <div class="form_input">
+                                    <label class="form_label" for="end-time">Hora Fin:</label>
+                                    <input type="time" class="input_time" id="end-time" name="end-time">
+                                </div>
                             </div>
-
-                            <div class="input_checkbox">
-                                <label for="exportCsv">
-                                    <input type="radio" class="checkbox" id="exportCsv" name="exportOption" value="csv" /> CSV
-                                </label>
-                            </div>
-
-                            <div class="input_checkbox">
-                                <label for="exportXls">
-                                    <input type="radio" class="checkbox" id="exportXls" name="exportOption" value="xls" checked /> XLS
-                                </label>
-                            </div>
-
-                            <div class="input_checkbox">
-                                <label for="exportPdf">
-                                    <input type="radio" class="checkbox" id="exportPdf" name="exportOption" value="pdf" /> PDF
-                                </label>
-                            </div>
-
                         </div>
-                        <!-- END EDITOR BODY -->
-
                         <div class="entity_editor_footer">
                             <button class="btn btn_primary btn_widder" id="export-data">Listo</button>
                         </div>
-                        </div>
-                    `;
+                    </div>`;
+                this.siebarDialogContainer.style.display = 'flex';
                 inputObserver();
-                let fecha = new Date(); //Fecha actual
-                let mes = fecha.getMonth() + 1; //obteniendo mes
-                let dia = fecha.getDate(); //obteniendo dia
-                let anio = fecha.getFullYear(); //obteniendo año
-                if (dia < 10)
-                    dia = '0' + dia; //agrega cero si el menor de 10
-                if (mes < 10)
-                    mes = '0' + mes; //agrega cero si el menor de 10
-                // @ts-ignore
-                document.getElementById("start-date").value = anio + "-" + mes + "-" + dia;
-                // @ts-ignore
-                document.getElementById("end-date").value = anio + "-" + mes + "-" + dia;
-                const _closeButton = document.getElementById('close');
+                const now = new Date();
+                const dateValue = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                const startDateInput = document.getElementById('start-date');
+                const endDateInput = document.getElementById('end-date');
+                const startTimeInput = document.getElementById('start-time');
+                const endTimeInput = document.getElementById('end-time');
+                startDateInput.value = dateValue;
+                endDateInput.value = dateValue;
+                startTimeInput.value = '00:00';
+                endTimeInput.value = '23:59';
+                const exportFormat = document.getElementById('export-format');
+                const flipImage = document.getElementById('entity-flip-image');
                 const exportButton = document.getElementById('export-data');
-                const statusExport = document.getElementById('status-export');
+                const closeButton = document.getElementById('close');
+                exportFormat.addEventListener('change', () => {
+                    // @ts-ignore
+                    document.getElementById('flip-image-container').style.display = exportFormat.value === 'excel' ? 'none' : 'block';
+                });
                 let onPressed = false;
                 exportButton.addEventListener('click', async () => {
-                    if (!onPressed) {
-                        onPressed = true;
-                        this.dialogContainer.style.display = 'block';
-                        this.dialogContainer.innerHTML = `
-                            <div class="dialog_content" id="dialog-content">
-                                <div class="dialog">
-                                    <div class="dialog_container padding_8">
-                                        <div class="dialog_header">
-                                            <h2>Exportando...</h2>
+                    if (onPressed)
+                        return;
+                    if (!customerId) {
+                        alert('No hay una empresa seleccionada.');
+                        return;
+                    }
+                    const startDate = startDateInput.value;
+                    const endDate = endDateInput.value;
+                    const startTime = startTimeInput.value;
+                    const endTime = endTimeInput.value;
+                    if (startDate > endDate) {
+                        alert('La fecha "Desde" no puede ser mayor que la fecha "Hasta"');
+                        return;
+                    }
+                    if (startDate === endDate && startTime > endTime) {
+                        alert('La hora de inicio no puede ser mayor que la hora de fin para el mismo dia');
+                        return;
+                    }
+                    onPressed = true;
+                    exportButton.disabled = true;
+                    new CloseDialog().x(this.siebarDialogContainer);
+                    this.dialogContainer.style.display = 'block';
+                    this.dialogContainer.innerHTML = `
+                        <div class="dialog_content" id="dialog-content">
+                            <div class="dialog" style="width:450px;max-width:90%">
+                                <div class="dialog_container padding_16">
+                                    <div class="dialog_header"><h2>Procesando exportacion</h2></div>
+                                    <div class="dialog_message">
+                                        <div style="display:flex;justify-content:space-between">
+                                            <span id="export-status-label">Iniciando...</span>
+                                            <span id="export-total">0</span>
                                         </div>
-    
-                                        <div class="dialog_message padding_8">
-                                            <div class="material_input">
-                                                <input type="text" id="export-total" class="input_filled" value="..." readonly>
-                                                <label for="export-total"><i class="fa-solid fa-cloud-arrow-down"></i>Obteniendo datos</label>
-                                            </div>
-    
-                                            <div class="input_detail">
-                                                <label for="message-export"><i class="fa-solid fa-file-export"></i></label>
-                                                <p id="message-export" class="input_filled" readonly></p>
-                                            </div>
+                                        <div id="progress-bar-container" style="background:#f1f5f9;border-radius:10px;height:8px;display:none">
+                                            <div id="progress-bar" style="background:#3b82f6;height:100%;width:0%;border-radius:10px"></div>
                                         </div>
-    
-                                        <div class="dialog_footer">
-                                            <button class="btn btn_primary" id="cancel">Cancelar</button>
-                                        </div>
+                                        <p id="message-export"></p>
+                                        <div id="error-container" style="display:none"><div id="error-log"></div></div>
+                                    </div>
+                                    <div class="dialog_footer" style="display:flex;justify-content:flex-end;gap:10px">
+                                        <button class="btn btn_primary" id="minimize-process">Minimizar</button>
+                                        <button class="btn btn_secondary" id="cancel">Cancelar proceso</button>
                                     </div>
                                 </div>
                             </div>
-                            `;
-                        inputObserver();
-                        let status = false;
-                        let conditionStatus = '<>';
-                        if (statusExport.value == 'Marcadas') {
-                            status = true;
+                        </div>`;
+                    inputObserver();
+                    const messageTotal = document.getElementById('export-total');
+                    const messageExport = document.getElementById('message-export');
+                    const messageLabel = document.getElementById('export-status-label');
+                    const progressContainer = document.getElementById('progress-bar-container');
+                    const progressBar = document.getElementById('progress-bar');
+                    const errorContainer = document.getElementById('error-container');
+                    const errorLog = document.getElementById('error-log');
+                    const cancelButton = document.getElementById('cancel');
+                    const minimizeButton = document.getElementById('minimize-process');
+                    let taskId = null;
+                    cancelButton.onclick = () => {
+                        onPressed = false;
+                        if (taskId)
+                            TaskManager.cancelTask(taskId);
+                        const dialog = document.getElementById('dialog-content');
+                        if (dialog)
+                            new CloseDialog().x(dialog);
+                    };
+                    minimizeButton.onclick = () => {
+                        const dialog = document.getElementById('dialog-content');
+                        if (dialog)
+                            new CloseDialog().x(dialog);
+                    };
+                    try {
+                        const customer = await getEntityData('Customer', customerId);
+                        const queryForOffset = (offset) => JSON.stringify({
+                            filter: {
+                                conditions: [
+                                    { property: 'customer.id', operator: '=', value: customerId },
+                                    { property: 'routineState.name', operator: '<>', value: 'No cumplido' },
+                                    buildDateAndTimeRange('creationDate', 'creationTime', startDate, startTime, endDate, endTime)
+                                ]
+                            },
+                            sort: '-createdDate',
+                            limit: Config.limitExport,
+                            offset,
+                            fetchPlan: 'full'
+                        });
+                        messageLabel.innerHTML = '<i class="fa-solid fa-cloud-arrow-down"></i> Buscando registros...';
+                        const totalRegisters = await getFilterEntityCount('RoutineRegister', queryForOffset(0));
+                        if (typeof totalRegisters !== 'number') {
+                            throw new Error('No se pudo determinar la cantidad de registros para exportar.');
                         }
-                        else if (statusExport.value == 'NoMarcadas') {
-                            status = true;
-                            conditionStatus = '=';
-                        }
-                        const message1 = document.getElementById("export-total");
-                        const message2 = document.getElementById("message-export");
-                        const _closeButton = document.getElementById('cancel');
-                        _closeButton.onclick = () => {
+                        if (!onPressed)
+                            return;
+                        taskId = TaskManager.addTask('Generacion de Reportes', Math.max(totalRegisters, 1));
+                        if (totalRegisters === 0) {
+                            const message = 'No hay ningun registro para exportar.';
+                            errorContainer.style.display = 'block';
+                            errorLog.innerText = message;
+                            messageLabel.innerText = 'Sin registros';
+                            cancelButton.innerText = 'Cerrar ventana';
+                            TaskManager.reportWarning(taskId, message);
+                            TaskManager.finishTask(taskId, 'Finalizado sin registros');
                             onPressed = false;
-                            const _dialog = document.getElementById('dialog-content');
-                            new CloseDialog().x(_dialog);
-                        };
-                        const _values = {
-                            start: document.getElementById('start-date'),
-                            end: document.getElementById('end-date'),
-                            exportOption: document.getElementsByName('exportOption')
-                        };
-                        //console.log(_values.start.value)
-                        //console.log(_values.end.value)
-                        //const headers = ['Título', 'Contenido', 'Autor', 'Fecha', 'Hora']
-                        let rawToExport = (offset) => {
-                            let rawExport = JSON.stringify({
-                                "filter": {
-                                    "conditions": [
-                                        {
-                                            "property": `customer.id`,
-                                            "operator": "=",
-                                            "value": `${customerId}`
-                                        },
-                                        {
-                                            "property": "creationDate",
-                                            "operator": ">=",
-                                            "value": `${_values.start.value}`
-                                        },
-                                        {
-                                            "property": "creationDate",
-                                            "operator": "<=",
-                                            "value": `${_values.end.value}`
-                                        },
-                                        {
-                                            "property": "routineState.name",
-                                            "operator": `${conditionStatus}`,
-                                            "value": `${status ? 'No cumplido' : ""}`
-                                        }
-                                    ],
-                                },
-                                sort: `-createdDate`,
-                                limit: Config.limitExport,
-                                offset: offset,
-                                fetchPlan: 'full',
-                            });
-                            return rawExport;
-                        };
-                        let rawExport = rawToExport(0);
-                        const totalRegisters = await getFilterEntityCount("RoutineRegister", rawExport);
-                        if (totalRegisters === undefined) {
-                            onPressed = false;
-                            const _dialog = document.getElementById('dialog-content');
-                            new CloseDialog().x(_dialog);
-                            alert("Ocurrió un error al exportar");
+                            return;
                         }
-                        else if (totalRegisters === 0) {
-                            onPressed = false;
-                            const _dialog = document.getElementById('dialog-content');
-                            new CloseDialog().x(_dialog);
-                            alert("No hay ningún registro");
+                        progressContainer.style.display = 'block';
+                        TaskManager.updateProgress(taskId, 0, `Procesando ${totalRegisters} registros...`);
+                        const registers = [];
+                        const pages = Math.ceil(totalRegisters / Config.limitExport);
+                        for (let page = 0; page < pages; page++) {
+                            if (!onPressed || TaskManager.isCancelled(taskId))
+                                break;
+                            const batch = await getFilterEntityData('RoutineRegister', queryForOffset(page * Config.limitExport));
+                            registers.push(...batch);
+                            messageTotal.innerText = `${registers.length} / ${totalRegisters}`;
+                            messageExport.innerText = `Cargando ${registers.length} registros`;
+                            progressBar.style.width = `${(registers.length / totalRegisters) * 50}%`;
+                            await sleep(Config.timeOutExport);
                         }
-                        else {
-                            message1.value = `0 / ${totalRegisters}`;
-                            const pages = Math.ceil(totalRegisters / Config.limitExport);
-                            let array = [];
-                            let registers = [];
-                            let offset = 0;
-                            for (let i = 0; i < pages; i++) {
-                                if (onPressed) {
-                                    rawExport = rawToExport(offset);
-                                    array[i] = await getFilterEntityData("RoutineRegister", rawExport); //await getEvents();
-                                    for (let y = 0; y < array[i].length; y++) {
-                                        registers.push(array[i][y]);
-                                    }
-                                    message1.value = `${registers.length} / ${totalRegisters}`;
-                                    offset = Config.limitExport + (offset);
-                                }
+                        const cleanExportText = (value) => `${value ?? ''}`
+                            .split(String.fromCharCode(10))
+                            .join('. ')
+                            .replace(/[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2580-\u27BF]|\uD83E[\uDD10-\uDDFF]/g, '')
+                            .trim();
+                        const rows = [];
+                        for (let index = 0; index < registers.length; index++) {
+                            if (!onPressed || TaskManager.isCancelled(taskId))
+                                break;
+                            const register = registers[index];
+                            messageLabel.innerHTML = '<i class="fa-solid fa-image"></i> Preparando datos...';
+                            messageTotal.innerText = `${index + 1} / ${registers.length} registros`;
+                            let image = '';
+                            if (exportFormat.value === 'pdf' && register.attachment !== undefined) {
+                                image = await getFile(register.attachment);
+                                await sleep(Config.timeOutExport);
                             }
-                            for (let i = 0; i < _values.exportOption.length; i++) {
-                                let ele = _values.exportOption[i];
-                                if (ele.type = "radio") {
-                                    if (ele.checked) {
-                                        message2.innerText = `Generando archivo ${ele.value},\nesto puede tomar un momento.`;
-                                        if (ele.value == "xls") {
-                                            // @ts-ignore
-                                            await exportRoutineDetailXls(registers, _values.start.value, _values.end.value);
-                                        }
-                                        else if (ele.value == "csv") {
-                                            // @ts-ignore
-                                            await exportRoutineDetailCsv(registers, _values.start.value, _values.end.value);
-                                        }
-                                        else if (ele.value == "pdf") {
-                                            let rows = [];
-                                            for (let i = 0; i < registers.length; i++) {
-                                                let register = registers[i];
-                                                // @ts-ignore
-                                                //if (noteCreationDate >= _values.start.value && noteCreationDate <= _values.end.value) {
-                                                let image = '';
-                                                if (register.attachment !== undefined) {
-                                                    image = await getFile(register.attachment);
-                                                }
-                                                let obj = {
-                                                    "rutina": `${register?.routine?.name.split("\n").join(". ").replace(/[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2580-\u27BF]|\uD83E[\uDD10-\uDDFF]/g, '').trim()}`,
-                                                    "ubicacion": `${register?.routineSchedule?.name.split("\n").join(". ").replace(/[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2580-\u27BF]|\uD83E[\uDD10-\uDDFF]/g, '').trim()}`,
-                                                    "fecha": `${register.creationDate}`,
-                                                    "hora": `${register.creationTime}`,
-                                                    "estado": `${register?.routineState?.name ?? ''}`,
-                                                    "cords": `${register?.cords ?? ''}`,
-                                                    "usuario": `${register.user?.firstName ?? ''} ${register.user?.lastName ?? ''}`,
-                                                    "observacion": `${register?.observation?.split("\n").join(". ").replace(/[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2580-\u27BF]|\uD83E[\uDD10-\uDDFF]/g, '').trim() ?? ''}`,
-                                                    "imagen": `${image}`
-                                                };
-                                                rows.push(obj);
-                                                //}
-                                            }
-                                            // @ts-ignore
-                                            await exportRoutineDetailPdf(rows, _values.start.value, _values.end.value);
-                                        }
-                                        const _dialog = document.getElementById('dialog-content');
-                                        new CloseDialog().x(_dialog);
-                                    }
-                                }
+                            const row = {
+                                cliente: cleanExportText(register?.customer?.name),
+                                rutina: cleanExportText(register?.routine?.name),
+                                ubicacion: cleanExportText(register?.routineSchedule?.name),
+                                intervaloInicio: `${register?.routineSchedule?.scheduleTime ?? ''}`,
+                                intervaloFin: `${register?.routineSchedule?.scheduleTimeEnd ?? ''}`,
+                                inicio: `${startDate} ${startTime}`,
+                                fin: `${endDate} ${endTime}`,
+                                fecha: `${register?.creationDate ?? ''}`,
+                                hora: `${register?.creationTime ?? ''}`,
+                                fechaObjetivo: `${register?.targetDate ?? ''}`,
+                                horaObjetivo: `${register?.targetTime ?? ''}`,
+                                'INTERVALO DESDE': `${register?.targetDate ?? ''} ${register?.targetTime ?? ''}`.trim(),
+                                'INTERVALO HASTA': `${register?.targetDate2 ?? ''} ${register?.targetTime2 ?? ''}`.trim(),
+                                'NOVEDAD REVISADA EN': `${register?.consoleDate ?? ''} ${register?.consoleTime ?? ''}`.trim(),
+                                'OBSERVACION DE CONSOLA': `${(register?.consoleDate ?? register?.consoleTime) ? cleanExportText(register?.observation) : ''}`,
+                                'USUARIO DE CONSOLA': `${register?.consoleUser ?? register?.consoleUserId?.username ?? ''}`,
+                                estado: `${register?.routineState?.name ?? ''}`,
+                                latitud: `${register?.latitude ?? ''}`,
+                                longitud: `${register?.longitude ?? ''}`,
+                                cords: `${register?.latitude ?? ''}${String.fromCharCode(10)}${register?.longitude ?? ''}`,
+                                usuario: `${register?.user?.firstName ?? ''} ${register?.user?.lastName ?? ''}`,
+                                observacion: cleanExportText(register?.observation)
+                            };
+                            if (exportFormat.value === 'pdf')
+                                Object.assign(row, { imagen: image, imageTag: index + 1 });
+                            rows.push(row);
+                            progressBar.style.width = `${50 + ((index + 1) / registers.length) * 50}%`;
+                        }
+                        if (onPressed && !TaskManager.isCancelled(taskId)) {
+                            if (exportFormat.value === 'pdf') {
+                                messageLabel.innerHTML = '<i class="fa-solid fa-file-pdf"></i> Generando PDF...';
+                                await exportRoutinePdf2(rows, [], flipImage.checked, 1, 1);
                             }
-                            onPressed = false;
+                            else {
+                                messageLabel.innerHTML = '<i class="fa-solid fa-file-excel"></i> Generando Excel...';
+                                const date = new Date();
+                                const customerName = customer?.name ?? customerId;
+                                await generateRoutineReportXlsx(rows, {
+                                    customerName,
+                                    startDate,
+                                    endDate,
+                                    startTime,
+                                    endTime,
+                                    filename: `Reporte_Rutina_${customerName.replace(/\s+/g, '_')}_${date.getDate()}_${date.getMonth() + 1}.xlsx`
+                                });
+                            }
+                            TaskManager.addLog(taskId, 'Reporte generado y descargado localmente.', 'success');
+                            TaskManager.finishTask(taskId, 'Proceso finalizado exitosamente');
+                            const dialog = document.getElementById('dialog-content');
+                            if (dialog)
+                                new CloseDialog().x(dialog);
                         }
                     }
+                    catch (error) {
+                        const message = error instanceof Error ? error.message : 'Error inesperado durante la exportacion.';
+                        errorContainer.style.display = 'block';
+                        errorLog.innerText = message;
+                        messageLabel.innerText = 'Error en el proceso';
+                        cancelButton.innerText = 'Cerrar ventana';
+                        if (taskId) {
+                            TaskManager.reportError(taskId, message);
+                            TaskManager.finishTask(taskId, 'Error en el proceso');
+                        }
+                        else {
+                            console.error('Error al iniciar la exportacion:', error);
+                        }
+                    }
+                    finally {
+                        onPressed = false;
+                    }
                 });
-                _closeButton.onclick = () => {
-                    onPressed = false;
-                    const editor = document.getElementById('entity-editor-container');
-                    new CloseDialog().x(editor);
-                };
-                /*const getFilteredNote = async(_values) =>{
-                    const notes = await getEntitiesData('RoutineRegister');
-                    const FCustomer = notes.filter(async (data) => {
-                        let userCustomer = await getEntityData('User', `${data.user.id}`);
-                        userCustomer.customer.id === `${currentUserInfo.customer.id}`
-                    });
-                    //console.log(`_values.start.value ${_values.start.value}`)
-                        const Fdesde = FCustomer.filter((data) => {
-                        let noteCreationDateAndTime = data.creationDate.split('T');
-                        let noteCreationDate = noteCreationDateAndTime[0];
-                        //console.log(`noteCreationDate ${noteCreationDate}`)
-                        noteCreationDate >= _values.start.value
-                    });/*
-                    console.log(`Fdesde ${Fdesde}`)
-                    const Fhasta = Fdesde.filter((data) => {
-                        let noteCreationDateAndTime = data.creationDate.split('T');
-                        let noteCreationDate = noteCreationDateAndTime[0];
-                        noteCreationDate <= `${_values.end.value}`
-                    });
-                    //console.log(Fdesde)
-                    return FCustomer;
-                }*/
+                closeButton.addEventListener('click', () => new CloseDialog().x(this.siebarDialogContainer));
             });
         };
         this.close = () => {
@@ -450,40 +540,70 @@ export class RoutineRegisters {
             }, false);
         };
     }
-    async render(offset, actualPage, search, countNewRegister, statusSearch) {
+    async render(offset, actualPage, search) {
+        // @ts-ignore
+        Config.currentScreen = "RoutineRegisters";
+        // @ts-ignore
+        clearTimeout(Config.timeOut);
+        Config.timeOut = null;
+        const previousOffset = infoPage.offset;
+        const previousSearch = infoPage.search;
+        const returningToPage1 = actualPage === 1 && infoPage.currentPage !== 1;
+        const searchChanged = search !== previousSearch;
         infoPage.offset = offset;
         infoPage.currentPage = actualPage;
         infoPage.search = search;
-        infoPage.countNewRegister = countNewRegister;
-        infoPage.statusSearch = statusSearch;
-        this.appContainer.innerHTML = '';
-        this.appContainer.innerHTML = UIContentLayout;
+        let isLayoutRendered = document.querySelector('#datatable[data-view="RoutineRegisters"]');
+        if (!isLayoutRendered) {
+            this.appContainer.innerHTML = UIContentLayout;
+            const datatable = document.getElementById('datatable');
+            if (datatable)
+                datatable.setAttribute('data-view', 'RoutineRegisters');
+            this.searchNotes();
+            this.generate();
+        }
         // Getting interface elements
         const viewTitle = document.getElementById('view-title');
         const tableBody = document.getElementById('datatable-body');
         // Changing interface element content
-        viewTitle.innerText = pageName;
-        tableBody.innerHTML = '.Cargando... Esto puede tomar unos momentos';
-        let notesArray = await GetRoutinesDetails();
+        if (viewTitle)
+            viewTitle.innerText = pageName;
+        const isAutoUpdate = isLayoutRendered && !returningToPage1 && !searchChanged && offset === previousOffset;
+        if (!isAutoUpdate) {
+            const searchEl = document.getElementById('search');
+            if (searchEl)
+                searchEl.value = infoPage.search;
+        }
+        if (tableBody && !isAutoUpdate) {
+            tableBody.innerHTML = UITableSkeletonTemplate.repeat(10);
+            const allButtons = document.getElementsByName("pagination-button");
+            allButtons.forEach(btn => btn.style.backgroundColor = "");
+            fillBtnPagination(actualPage, Config.colorPagination);
+        }
+        let notesArray = await GetRoutinesDetails(returningToPage1 || searchChanged);
         if (infoPage.currentPage == 1) {
             const change = async () => {
                 // @ts-ignore
                 clearTimeout(Config.timeOut);
+                Config.timeOut = null;
+                if (Config.currentScreen !== "RoutineRegisters") {
+                    return;
+                }
                 if (infoPage.counter == Config.timeReolad) {
-                    const newRegisters = await getFilterEntityCount(infoPage.table, raw);
+                    //const newRegisters = await getFilterEntityCount(infoPage.table, raw);
                     //console.log(infoPage.count);
                     //console.log(newRegisters);
-                    if (newRegisters > infoPage.count) {
-                        console.log("updates detected");
+                    /*if(newRegisters > infoPage.count){
+                        console.log("updates detected")
                         infoPage.newRegister = true;
                         infoPage.countNewRegister = newRegisters - infoPage.count;
-                        new RoutineRegisters().render(infoPage.offset, infoPage.currentPage, infoPage.search, infoPage.countNewRegister, infoPage.statusSearch);
-                    }
-                    else {
-                        console.log("no updates");
-                        // @ts-ignore
+                        new RoutineRegisters().render(infoPage.offset, infoPage.currentPage, infoPage.search, infoPage.check, infoPage.countNewRegister, infoPage.statusSearch);
+                    }else{
+                        console.log("no updates")
                         Config.timeOut = setTimeout(change, infoPage.counter);
-                    }
+                    }*/
+                    console.log(`verificando actualizaciones...`);
+                    new RoutineRegisters().render(infoPage.offset, infoPage.currentPage, infoPage.search);
                 }
                 else if (infoPage.counter == 10) {
                     infoPage.counter = Config.timeReolad;
@@ -491,20 +611,24 @@ export class RoutineRegisters {
                     Config.timeOut = setTimeout(change, infoPage.counter);
                 }
             };
-            // @ts-ignore
-            Config.timeOut = setTimeout(change, infoPage.counter);
+            if (Config.currentScreen === "RoutineRegisters") {
+                // @ts-ignore
+                Config.timeOut = setTimeout(change, infoPage.counter);
+            }
         }
         else {
             // @ts-ignore
             clearTimeout(Config.timeOut);
+            Config.timeOut = null;
         }
-        tableBody.innerHTML = UITableSkeletonTemplate.repeat(tableRows);
-        // Exec functions
-        this.load(tableBody, currentPage, notesArray);
-        this.searchNotes(tableBody /*, notesArray*/);
-        new filterDataByHeaderType().filter();
-        this.pagination(notesArray, tableRows, infoPage.currentPage);
-        this.export();
+        if (tableBody) {
+            // Exec functions
+            this.load(tableBody, 1, notesArray);
+            this.pagination(notesArray, tableRows, infoPage.currentPage);
+        }
+        if (!isLayoutRendered) {
+            new filterDataByHeaderType().filter();
+        }
         // Rendering icons
     }
     ;
@@ -535,6 +659,7 @@ export class RoutineRegisters {
                 //let obsMessage = await this.obtainDelay(register);
                 let row = document.createElement('TR');
                 row.innerHTML += `
+                    <td>${calculateLine(register?.customer?.name, 40)}</td>
                     <td>${calculateLine(register?.routine?.name, 40)}</td>
                     <td>${calculateLine(register?.routineSchedule?.name, 40)}</td>
                     <td>${calculateLine(`${register?.user?.firstName ?? ''} ${register?.user?.lastName ?? ''}`, 40)}</td>
@@ -591,12 +716,9 @@ export class RoutineRegisters {
         this.previewNote();
     }
     ;
-    async searchNotes(tableBody /*, notes: any*/) {
+    async searchNotes() {
         const search = document.getElementById('search');
         const btnSearch = document.getElementById('btnSearch');
-        const statusSearch = document.getElementById('status-search');
-        search.value = infoPage.search;
-        statusSearch.value = infoPage.statusSearch;
         await search.addEventListener('keyup', () => {
             /*const arrayNotes = notes.filter((note) => `${note.title}
             ${note.content}
@@ -612,7 +734,10 @@ export class RoutineRegisters {
             // Rendering icons*/
         });
         btnSearch.addEventListener('click', async () => {
-            new RoutineRegisters().render(Config.offset, Config.currentPage, search.value.toLowerCase().trim(), 0, statusSearch.value);
+            infoPage.lastCreatedDate = undefined;
+            infoPage.countNewRegister = 0;
+            dataPage = [];
+            new RoutineRegisters().render(0, 1, search.value.toLowerCase().trim());
         });
     }
     ;
@@ -632,6 +757,7 @@ export class RoutineRegisters {
         });
         const previewBox = async (noteId) => {
             const register = await getEntityData('RoutineRegister', noteId);
+            console.log(register);
             renderRightSidebar(UIRightSidebar);
             const sidebarContainer = document.getElementById('entity-editor-container');
             const closeSidebar = document.getElementById('close');
@@ -653,7 +779,10 @@ export class RoutineRegisters {
                 targetDate: document.getElementById('target-date'),
                 targeTime: document.getElementById('target-time'),
                 targetDate2: document.getElementById('target-date2'),
-                targeTime2: document.getElementById('target-time2')
+                targeTime2: document.getElementById('target-time2'),
+                consoleDate: document.getElementById('console-date'),
+                consoleTime: document.getElementById('console-time'),
+                consoleAuthor: document.getElementById('console-author'),
             };
             //const image = await getFile(note.attachment);
             _details.content.innerText = register?.observation ?? '';
@@ -703,9 +832,11 @@ export class RoutineRegisters {
             button.setAttribute("id", "btnPag" + page);
             button.innerText = page;
             button.addEventListener('click', () => {
-                infoPage.offset = Config.tableRows * (page - 1);
-                currentPage = page;
-                new RoutineRegisters().render(infoPage.offset, currentPage, infoPage.search, 0, infoPage.statusSearch); //new RoutineRegisters().load(tableBody, page, items)
+                const allButtons = document.getElementsByName("pagination-button");
+                allButtons.forEach(btn => btn.style.backgroundColor = "");
+                button.style.backgroundColor = Config.colorPagination;
+                const newOffset = Config.tableRows * (page - 1);
+                new RoutineRegisters().render(newOffset, page, infoPage.search); //new RoutineRegisters().load(tableBody, page, items)
             });
             return button;
         }
@@ -731,11 +862,15 @@ export class RoutineRegisters {
         }
         function setupButtonsEvents(prevButton, nextButton) {
             prevButton.addEventListener('click', () => {
-                new RoutineRegisters().render(Config.offset, Config.currentPage, infoPage.search, 0, infoPage.statusSearch);
+                const allButtons = document.getElementsByName("pagination-button");
+                allButtons.forEach(btn => btn.style.backgroundColor = "");
+                new RoutineRegisters().render(0, 1, infoPage.search);
             });
             nextButton.addEventListener('click', () => {
-                infoPage.offset = Config.tableRows * (pageCount - 1);
-                new RoutineRegisters().render(infoPage.offset, pageCount, infoPage.search, 0, infoPage.statusSearch);
+                const allButtons = document.getElementsByName("pagination-button");
+                allButtons.forEach(btn => btn.style.backgroundColor = "");
+                const newOffset = Config.tableRows * (pageCount - 1);
+                new RoutineRegisters().render(newOffset, pageCount, infoPage.search);
             });
         }
     }
