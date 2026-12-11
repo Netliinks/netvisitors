@@ -412,21 +412,29 @@ export class Dashboard {
             openModalBtn.addEventListener('click', () => {
                 deptModal.classList.remove('hidden');
                 this.modalDeptsOffset = 0;
-                this.fetchDepartmentsPage();
                 const searchInput = document.getElementById('dept-modal-search');
-                if (searchInput)
+                if (searchInput) {
+                    searchInput.value = '';
                     searchInput.focus();
+                }
+                this.fetchDepartmentsPage('');
             });
         }
         if (closeModalBtn && deptModal) {
             closeModalBtn.addEventListener('click', () => {
                 deptModal.classList.add('hidden');
+                const searchInput = document.getElementById('dept-modal-search');
+                if (searchInput)
+                    searchInput.value = '';
             });
         }
         if (deptModal) {
             deptModal.addEventListener('click', (e) => {
                 if (e.target === deptModal) {
                     deptModal.classList.add('hidden');
+                    const searchInput = document.getElementById('dept-modal-search');
+                    if (searchInput)
+                        searchInput.value = '';
                 }
             });
         }
