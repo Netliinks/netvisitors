@@ -433,15 +433,20 @@ export class Dashboard implements NDashbd.IRender {
       openModalBtn.addEventListener('click', () => {
         deptModal.classList.remove('hidden')
         this.modalDeptsOffset = 0
-        this.fetchDepartmentsPage()
         const searchInput = document.getElementById('dept-modal-search') as HTMLInputElement
-        if (searchInput) searchInput.focus()
+        if (searchInput) {
+          searchInput.value = ''
+          searchInput.focus()
+        }
+        this.fetchDepartmentsPage('')
       })
     }
 
     if (closeModalBtn && deptModal) {
       closeModalBtn.addEventListener('click', () => {
         deptModal.classList.add('hidden')
+        const searchInput = document.getElementById('dept-modal-search') as HTMLInputElement
+        if (searchInput) searchInput.value = ''
       })
     }
 
@@ -449,6 +454,8 @@ export class Dashboard implements NDashbd.IRender {
       deptModal.addEventListener('click', (e) => {
         if (e.target === deptModal) {
           deptModal.classList.add('hidden')
+          const searchInput = document.getElementById('dept-modal-search') as HTMLInputElement
+          if (searchInput) searchInput.value = ''
         }
       })
     }
