@@ -252,6 +252,20 @@ export class Dashboard implements NDashbd.IRender {
               <div class="trace-chart">
                 <canvas id="chart-provider-tags"></canvas>
               </div>
+              <div class="trace-operator-table margin_t_16">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Categoría</th>
+                      <th>Ingresos</th>
+                      <th>Permanencia Promedio</th>
+                    </tr>
+                  </thead>
+                  <tbody id="provider-tag-tbody">
+                    <tr><td colspan="3" class="text-center">Cargando etiquetas...</td></tr>
+                  </tbody>
+                </table>
+              </div>
             </article>
           </div>
 
@@ -1255,6 +1269,22 @@ export class Dashboard implements NDashbd.IRender {
         backgroundColor: '#2f9b7e'
       }]
     })
+
+    const providerTagTbody = document.getElementById('provider-tag-tbody')
+    if (providerTagTbody) {
+      if (tagSeries.length === 0) {
+        providerTagTbody.innerHTML =
+          `<tr><td colspan="3" class="text-center">Sin datos de etiquetas para el período.</td></tr>`
+      } else {
+        providerTagTbody.innerHTML = tagSeries.map((tag: any) => `
+          <tr>
+            <td><b>${this.escapeHtml(String(tag.tagName || 'Sin nombre'))}</b></td>
+            <td>${tag.count || 0}</td>
+            <td>${tag.averageMinutes || 0} min</td>
+          </tr>
+        `).join('')
+      }
+    }
   }
 
   private renderDepartmentRanking(data: any, resetPage = true): void {
