@@ -390,3 +390,32 @@ export const getActiveVisitorsCount = async (customerId, citadelId, departmentId
     const res = await getData(url);
     return typeof res === 'number' ? res : Number(res || 0);
 };
+export const getUnregisteredExitVisitors = async (customerId, citadelId, departmentId, offset = 0, limit = 50, search) => {
+    const params = new URLSearchParams();
+    if (customerId)
+        params.append('customerId', customerId);
+    if (citadelId)
+        params.append('citadelId', citadelId);
+    if (departmentId)
+        params.append('departmentId', departmentId);
+    params.append('offset', offset.toString());
+    params.append('limit', limit.toString());
+    if (search && search.trim())
+        params.append('search', search.trim());
+    const url = `${NetliinkBase}rest/netvisitors/dashboard/unregistered-exit-visitors?${params.toString()}`;
+    return await getData(url);
+};
+export const getUnregisteredExitVisitorsCount = async (customerId, citadelId, departmentId, search) => {
+    const params = new URLSearchParams();
+    if (customerId)
+        params.append('customerId', customerId);
+    if (citadelId)
+        params.append('citadelId', citadelId);
+    if (departmentId)
+        params.append('departmentId', departmentId);
+    if (search && search.trim())
+        params.append('search', search.trim());
+    const url = `${NetliinkBase}rest/netvisitors/dashboard/unregistered-exit-visitors/count?${params.toString()}`;
+    const res = await getData(url);
+    return typeof res === 'number' ? res : Number(res || 0);
+};

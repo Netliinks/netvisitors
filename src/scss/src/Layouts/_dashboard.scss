@@ -155,7 +155,7 @@
 /* 1. STRIP DE TARJETAS KPI (TRACE STYLE) */
 .trace-kpi-strip {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     overflow: hidden;
     margin-bottom: 20px;
     border: 1px solid var(--trace-border);
@@ -332,6 +332,12 @@
     }
 }
 
+.trace-sec-body--four {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
 .trace-sec-footer {
     border-top: 1px dashed var(--trace-border);
     padding-top: 8px;
@@ -371,6 +377,44 @@
         tr.row_danger {
             background-color: rgba(239, 68, 68, 0.08);
         }
+    }
+}
+
+.trace-ranking-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 12px;
+
+    &.hidden {
+        display: none;
+    }
+
+    .pagination_info {
+        color: var(--trace-copy);
+        font-size: 12px;
+    }
+
+    .pagination_controls {
+        display: flex;
+        align-items: center;
+    }
+}
+
+.trace-ranking-search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    label {
+        color: var(--trace-copy);
+        font-size: 12px;
+        white-space: nowrap;
+    }
+
+    .trace-table-search {
+        width: min(100%, 360px);
     }
 }
 
@@ -479,14 +523,16 @@
 
 .trace-modal-body {
     padding: 20px;
+    display: flex;
+    flex-direction: column;
 }
 
 .trace-dept-list {
     list-style: none;
     padding: 0;
     margin: 0;
-    max-height: 280px;
-    overflow-y_auto: auto;
+    max-height: 260px;
+    overflow-y: auto;
 
     .dept-item {
         padding: 12px 14px;
@@ -515,3 +561,69 @@
 }
 
 .width_100 { width: 100% !important; }
+
+.trace-vehicle-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+}
+
+.trace-vehicle-card {
+    h3 {
+        margin: 0;
+        color: var(--trace-heading);
+        font-size: 15px;
+    }
+
+    .trace-vehicle-card__details {
+        display: grid;
+        gap: 7px;
+        margin-top: 12px;
+        color: var(--trace-copy);
+        font-size: 12px;
+    }
+}
+
+.trace-sec-body--five {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+
+    .sec_stat {
+        min-width: 0;
+        text-align: center;
+
+        strong {
+            font-size: 20px;
+        }
+
+        span {
+            font-size: 11px;
+        }
+    }
+}
+
+@media (max-width: 900px) {
+    .trace-vehicle-cards {
+        grid-template-columns: 1fr;
+    }
+
+    .trace-sec-body--five {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .trace-ranking-pagination {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .trace-ranking-search {
+        align-items: flex-start;
+        flex-direction: column;
+
+        .trace-table-search {
+            box-sizing: border-box;
+            width: 100%;
+        }
+    }
+}

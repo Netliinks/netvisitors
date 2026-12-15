@@ -8,7 +8,7 @@ const formattedDate = () => {
     const d = new Date();
     return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
-export const createDashboardPdf = async ({ metrics, activeVisitors, periodLabel, sedeLabel }) => {
+export const createDashboardPdf = async ({ metrics, activeVisitors, unregisteredExitVisitors = [], periodLabel, sedeLabel }) => {
     const logoInfo = await getReportLogoInfo().catch(() => null);
     // @ts-ignore
     window.jsPDF = window.jspdf.jsPDF;
@@ -63,13 +63,14 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, periodLabel,
     const pCard = metrics.peakTimeCard || {};
     const iCard = metrics.insideNowCard || {};
     const kpiCards = [
-        { label: 'VISITAS TOTALES', value: `${vCard.total || 0}`, detail: `vs anterior: ${vCard.percentageChange >= 0 ? '+' : ''}${vCard.percentageChange || 0}%` },
-        { label: 'ORIGEN QR', value: `${oCard.qrCount || 0} QR`, detail: `QR: ${oCard.qrCount || 0} (${oCard.qrPercentage || 0}%) · Garita: ${oCard.garitaCount || 0} (${oCard.garitaPercentage || 0}%)` },
+        { label: 'VISITAS TOTALES', value: `${vCard.total || 0}`, detail: `Ant: ${vCard.previousTotal || 0} · ${vCard.percentageChange >= 0 ? '+' : ''}${vCard.percentageChange || 0}%` },
+        { label: 'ORIGEN QR', value: `${oCard.qrCount || 0} QR`, detail: `QR ${oCard.qrCount || 0} (${oCard.qrPercentage || 0}%) · Garita ${oCard.garitaCount || 0} (${oCard.garitaPercentage || 0}%)` },
         { label: 'TIEMPO PROMEDIO', value: `${tCard.averageMinutes || 0} min`, detail: `Máx: ${tCard.maxMinutes || 0} min · Total: ${tCard.totalHours || 0}h` },
         { label: 'PICO DE INGRESOS', value: `${pCard.peakLabel || '--'}`, detail: `${pCard.peakCount || 0} ingresos` },
-        { label: 'SIGUEN ADENTRO', value: `${iCard.totalInside || 0}`, detail: `QR ${iCard.qrInside || 0} · Garita ${iCard.garitaInside || 0} · >8h ${iCard.over8Hours || 0} · >24h ${iCard.over24Hours || 0}` }
+        { label: 'ADENTRO <24 H', value: `${iCard.totalInside || 0}`, detail: `QR ${iCard.qrInside || 0} · Garita ${iCard.garitaInside || 0} · >8h ${iCard.over8Hours || 0}` },
+        { label: 'SIN SALIDA >=24 H', value: `${iCard.over24Hours || 0}`, detail: 'Visitas sin salida registrada' }
     ];
-    const cardWidth = contentWidth / 5;
+    const cardWidth = contentWidth / kpiCards.length;
     kpiCards.forEach((card, idx) => {
         const cardX = margin + (idx * cardWidth);
         doc.setFillColor(248, 249, 252);
@@ -94,18 +95,27 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, periodLabel,
     const nov = metrics.novedades || {};
     const ast = metrics.asistencia || {};
     const rnd = metrics.rondas || {};
-    const topPoints = Array.isArray(rnd.top3Points)
-        ? rnd.top3Points.map((point) => `${val(point.pointName)} (${point.count || 0})`).join(', ')
-        : '';
+    const routinePoints = Array.isArray(rnd.routinePoints) ? rnd.routinePoints.join(', ') : '';
     const secPanels = [
         { title: 'NOVEDADES', lines: [`Total: ${nov.totalReported || 0}`, `Promedio/Día: ${nov.dailyAverage || 0}`] },
-        { title: 'ASISTENCIA CLIENTES Y EMPLEADOS', lines: [`Entradas: ${ast.ingressMarcations || 0}`, `Salidas: ${ast.egressMarcations || 0}`] },
-        { title: 'RONDAS REALIZADAS', lines: [`Ejecutadas: ${rnd.totalExecuted || 0}`, `Puntos: ${rnd.totalPointsVisited || 0}`, `Última: ${val(rnd.lastRondaTime)}`, `Top: ${topPoints || 'Sin registros'}`] }
+        { title: 'ASISTENCIA Y JORNADAS', lines: [
+                `Personas que marcaron: ${ast.peopleMarked || 0}`,
+                `Jornadas registradas: ${ast.registeredWorkdays || 0}`,
+                `Jornadas completas: ${ast.completeWorkdays || 0}`,
+                `Jornadas sin salida: ${ast.workdaysWithoutEgress || 0}`,
+                `Promedio por jornada completa: ${ast.averageHoursPerWorkday || 0} h`
+            ] },
+        { title: 'RONDAS', lines: [
+                `Rondas completas: ${rnd.totalCompletedRounds || 0}`,
+                `Puntos configurados: ${rnd.totalPointsVisited || 0}`,
+                `Última ronda completa: ${val(rnd.lastRondaTime)}`,
+                `Detalle de puntos: ${routinePoints || 'Sin datos'}`
+            ] }
     ];
     const panelWidth = contentWidth / 3;
     secPanels.forEach((p, idx) => {
         const pX = margin + (idx * panelWidth);
-        const panelHeight = 24;
+        const panelHeight = 34;
         doc.setFillColor(252, 253, 255);
         doc.setDrawColor(220, 224, 235);
         doc.roundedRect(pX, y, panelWidth - 2, panelHeight, 1.5, 1.5, 'FD');
@@ -115,19 +125,71 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, periodLabel,
         doc.text(p.title, pX + 4, y + 4.5);
         doc.setTextColor(38, 35, 58);
         doc.setFont(undefined, 'normal');
-        doc.setFontSize(6.5);
+        doc.setFontSize(6);
         p.lines.forEach((line, lineIndex) => {
             const textLines = doc.splitTextToSize(line, panelWidth - 10);
-            doc.text(textLines, pX + 4, y + 9 + (lineIndex * 3.5));
+            doc.text(textLines, pX + 4, y + 9 + (lineIndex * 4));
         });
     });
-    y += 30;
+    y += 40;
     const ensureSectionSpace = (requiredHeight, continuationTitle) => {
         if (y + requiredHeight > height - 15) {
             doc.addPage();
             drawHeader(true);
             drawSectionHeader(continuationTitle);
         }
+    };
+    const drawReportTable = (title, headers, rows, columnWidths) => {
+        ensureSectionSpace(14, title);
+        drawSectionHeader(title);
+        const drawTableHeader = () => {
+            doc.setFillColor(38, 35, 58);
+            doc.rect(margin, y, contentWidth, 6, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFont(undefined, 'bold');
+            doc.setFontSize(6);
+            let x = margin;
+            headers.forEach((header, index) => {
+                doc.text(header, x + 2, y + 4);
+                x += columnWidths[index];
+            });
+            y += 6;
+        };
+        if (rows.length === 0) {
+            doc.setTextColor(112, 111, 142);
+            doc.setFont(undefined, 'normal');
+            doc.setFontSize(7);
+            doc.text('Sin datos para el período.', margin + 2, y + 4);
+            y += 8;
+            return;
+        }
+        drawTableHeader();
+        rows.forEach((row, rowIndex) => {
+            const cellLines = row.map((value, index) => doc.splitTextToSize(val(value), columnWidths[index] - 4));
+            const rowHeight = Math.max(6, ...cellLines.map((lines) => lines.length * 3));
+            if (y + rowHeight > height - 15) {
+                doc.addPage();
+                drawHeader(true);
+                drawSectionHeader(`${title} (CONTINUACIÓN)`);
+                drawTableHeader();
+            }
+            if (rowIndex % 2 === 1) {
+                doc.setFillColor(248, 249, 252);
+                doc.rect(margin, y, contentWidth, rowHeight, 'F');
+            }
+            doc.setDrawColor(230, 230, 238);
+            doc.rect(margin, y, contentWidth, rowHeight, 'S');
+            doc.setTextColor(38, 35, 58);
+            doc.setFont(undefined, 'normal');
+            doc.setFontSize(6);
+            let x = margin;
+            cellLines.forEach((lines, index) => {
+                doc.text(lines, x + 2, y + 3.8);
+                x += columnWidths[index];
+            });
+            y += rowHeight;
+        });
+        y += 3;
     };
     // 3. PROVEEDORES Y TIEMPO PROMEDIO
     const providerSeries = Array.isArray(metrics.providerTypeChart) ? metrics.providerTypeChart : [];
@@ -187,50 +249,67 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, periodLabel,
         });
     }
     y += 3;
-    // 4. DISTRIBUCIÓN TEMPORAL DE RONDAS
+    const departmentRanking = metrics.departmentRanking || {};
+    const departmentRows = Array.isArray(departmentRanking.departments)
+        ? departmentRanking.departments.map((department) => [
+            val(department.departmentName),
+            `${department.visitCount || 0}`,
+            `${department.peopleCount || 0}`
+        ])
+        : [];
+    if (departmentRanking.unassignedVisitCount > 0) {
+        departmentRows.push([
+            'Sin área asignada',
+            `${departmentRanking.unassignedVisitCount}`,
+            `${departmentRanking.unassignedPeopleCount || 0}`
+        ]);
+    }
+    drawReportTable('RANKING DE DEPARTAMENTOS MÁS VISITADOS', ['DEPARTAMENTO', 'VISITAS', 'PERSONAS'], departmentRows, [153, 60, 60]);
+    const vehicleMetrics = metrics.vehicleMetrics || {};
+    const vehicleTypes = Array.isArray(vehicleMetrics.byType) ? vehicleMetrics.byType : [];
+    drawReportTable('INGRESOS Y PERMANENCIA VEHICULAR POR TIPO', ['TIPO', 'INGRESOS', 'PROMEDIO', 'MÁXIMO', 'ADENTRO AHORA'], vehicleTypes.map((vehicle) => [
+        val(vehicle.typeName),
+        `${vehicle.entries || 0}`,
+        `${vehicle.averageStayMinutes || 0} min`,
+        `${vehicle.maximumStayMinutes || 0} min`,
+        `${vehicle.insideNow || 0}`
+    ]), [52, 40, 60, 60, 61]);
+    const vehicleTags = Array.isArray(vehicleMetrics.byTag) ? vehicleMetrics.byTag : [];
+    drawReportTable('VEHÍCULOS POR ETIQUETA', ['ETIQUETA', 'VEHÍCULOS', 'PROMEDIO DE PERMANENCIA'], vehicleTags.map((tag) => [
+        val(tag.tagName),
+        `${tag.count || 0}`,
+        `${tag.averageMinutes || 0} min`
+    ]), [120, 55, 96]);
+    const vehicleSeries = Array.isArray(vehicleMetrics.timeSeries) ? vehicleMetrics.timeSeries : [];
+    drawReportTable('VEHÍCULOS POR HORA / DÍA', ['PERÍODO', 'CAMIONES', 'LIVIANOS', 'SIN TIPO', 'OTROS TIPOS'], vehicleSeries.map((row) => [
+        val(row.label),
+        `${row.trucks || 0}`,
+        `${row.lightVehicles || 0}`,
+        `${row.untyped || 0}`,
+        `${row.otherTypes || 0}`
+    ]), [73, 50, 50, 50, 50]);
+    const stateSeries = Array.isArray(metrics.ingressStateChart) ? metrics.ingressStateChart : [];
+    drawReportTable('ESTADO DE LOS INGRESOS', ['ESTADO', 'VISITAS'], stateSeries.map((state) => [val(state.stateName), `${state.count || 0}`]), [180, 93]);
+    // 4. RONDAS COMPLETAS Y LECTURAS POR PUNTO
     const roundsSeries = Array.isArray(rnd.timeSeries) ? rnd.timeSeries : [];
-    if (y + 16 > height - 15) {
-        doc.addPage();
-        drawHeader(true);
-    }
-    drawSectionHeader('RONDAS POR PERÍODO', 'Cantidad de rondas ejecutadas');
-    if (roundsSeries.length === 0) {
-        doc.setTextColor(112, 111, 142);
-        doc.setFont(undefined, 'normal');
-        doc.setFontSize(7);
-        doc.text('Sin rondas registradas en el período.', margin + 2, y + 4);
-        y += 8;
-    }
-    else {
-        const columns = 4;
-        const cellWidth = contentWidth / columns;
-        const rowHeight = 7;
-        roundsSeries.forEach((point, index) => {
-            if (index % columns === 0) {
-                ensureSectionSpace(rowHeight, 'RONDAS POR PERÍODO (CONTINUACIÓN)');
-            }
-            const column = index % columns;
-            const cellX = margin + (column * cellWidth);
-            const text = `${val(point.pointName)}: ${point.count || 0}`;
-            doc.setFillColor(index % 2 === 0 ? 248 : 255, index % 2 === 0 ? 249 : 255, index % 2 === 0 ? 252 : 255);
-            doc.setDrawColor(230, 230, 238);
-            doc.rect(cellX, y, cellWidth, rowHeight, 'FD');
-            doc.setTextColor(38, 35, 58);
-            doc.setFont(undefined, 'normal');
-            doc.setFontSize(6);
-            const lines = doc.splitTextToSize(text, cellWidth - 4);
-            doc.text(lines[0], cellX + 2, y + 4.5);
-            if (column === columns - 1 || index === roundsSeries.length - 1)
-                y += rowHeight;
-        });
-    }
-    // 5. TABLA DE PERSONAS QUE SIGUEN ADENTRO (CON MULTI-LÍNEA AUTO-AJUSTABLE)
-    if (Array.isArray(activeVisitors) && activeVisitors.length > 0) {
+    drawReportTable('RONDAS COMPLETAS POR PERÍODO', ['PERÍODO', 'RONDAS COMPLETAS'], roundsSeries.map((point) => [val(point.pointName), `${point.count || 0}`]), [180, 93]);
+    const pointReadings = Array.isArray(rnd.pointReadings) ? rnd.pointReadings : [];
+    drawReportTable('LECTURAS CUMPLIDAS POR PUNTO', ['PUNTO', 'LECTURAS'], pointReadings.map((point) => [val(point.pointName), `${point.count || 0}`]), [180, 93]);
+    // 5. LISTADOS DE VISITAS SEPARADOS POR TIEMPO SIN SALIDA
+    const drawVisitorsTable = (title, visitors, emptyMessage, unregisteredExit) => {
         if (y + 40 > height - 15) {
             doc.addPage();
             drawHeader(true);
         }
-        drawSectionHeader('PERSONAS EN INSTALACIONES (SIGUEN ADENTRO AHORA)', `${activeVisitors.length} personas registradas`);
+        drawSectionHeader(title, `${visitors.length} personas registradas`);
+        if (visitors.length === 0) {
+            doc.setFont(undefined, 'normal');
+            doc.setFontSize(7);
+            doc.setTextColor(112, 111, 142);
+            doc.text(emptyMessage, margin + 2, y + 2);
+            y += 7;
+            return;
+        }
         const activeColumns = [
             { label: 'DNI', width: 24 },
             { label: 'NOMBRE COMPLETO', width: 58 },
@@ -241,7 +320,7 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, periodLabel,
             { label: 'HORAS', width: 18 },
             { label: 'ESTADO', width: 25 }
         ];
-        const drawActiveVisitorsTableHeader = () => {
+        const drawVisitorsTableHeader = () => {
             doc.setFillColor(38, 35, 58);
             doc.rect(margin, y, contentWidth, 6, 'F');
             doc.setTextColor(255, 255, 255);
@@ -254,14 +333,10 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, periodLabel,
             });
             y += 6;
         };
-        drawActiveVisitorsTableHeader();
-        // Filas de Tabla con multilínea y ajuste de celda automático
-        activeVisitors.forEach((v, idx) => {
-            let statusText = 'En Curso';
-            if (v.over24Hours) {
-                statusText = '> 24h Alerta';
-            }
-            else if (v.over8Hours) {
+        drawVisitorsTableHeader();
+        visitors.forEach((v, idx) => {
+            let statusText = unregisteredExit ? 'Sin salida (>=24 h)' : 'En Curso';
+            if (!unregisteredExit && v.over8Hours) {
                 statusText = '> 8h Alerta';
             }
             // Fragmentar texto según el ancho asignado a cada columna para evitar sobreposición
@@ -269,7 +344,7 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, periodLabel,
             const nameLines = doc.splitTextToSize(val(v.fullName), activeColumns[1].width - 3);
             const originLines = doc.splitTextToSize(val(v.origin), activeColumns[2].width - 3);
             const ingressLines = doc.splitTextToSize(`${val(v.ingressDate)} ${val(v.ingressTime)}`, activeColumns[3].width - 3);
-            const deptLines = doc.splitTextToSize(val(v.citadelName || v.departmentName), activeColumns[4].width - 3);
+            const deptLines = doc.splitTextToSize(val(v.departmentName), activeColumns[4].width - 3);
             const authLines = doc.splitTextToSize(val(v.authorizer), activeColumns[5].width - 3);
             const hoursLines = doc.splitTextToSize(`${val(v.elapsedHours)} h`, activeColumns[6].width - 3);
             const statusLines = doc.splitTextToSize(statusText, activeColumns[7].width - 3);
@@ -280,8 +355,8 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, periodLabel,
             if (y + rowHeight > height - 15) {
                 doc.addPage();
                 drawHeader(true);
-                drawSectionHeader('PERSONAS EN INSTALACIONES (CONTINUACION)');
-                drawActiveVisitorsTableHeader();
+                drawSectionHeader(`${title} (CONTINUACIÓN)`);
+                drawVisitorsTableHeader();
             }
             // Fondo alternado
             if (idx % 2 === 1) {
@@ -318,7 +393,7 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, periodLabel,
             cX += activeColumns[6].width;
             // Estado / Alerta
             doc.setFont(undefined, 'bold');
-            if (v.over24Hours) {
+            if (unregisteredExit || v.over24Hours) {
                 doc.setTextColor(239, 68, 68); // Rojo
             }
             else if (v.over8Hours) {
@@ -330,7 +405,9 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, periodLabel,
             doc.text(statusLines, cX + 2, y + 3.8);
             y += rowHeight;
         });
-    }
+    };
+    drawVisitorsTable('PERSONAS EN INSTALACIONES (SIGUEN ADENTRO <24 H)', Array.isArray(activeVisitors) ? activeVisitors : [], 'No hay visitas sin salida con menos de 24 horas.', false);
+    drawVisitorsTable('SALIDA NO REGISTRADA (24 H O MÁS)', Array.isArray(unregisteredExitVisitors) ? unregisteredExitVisitors : [], 'No hay visitas con 24 horas o más sin salida registrada.', true);
     // Pie de Página
     const pages = doc.getNumberOfPages();
     for (let page = 1; page <= pages; page++) {
