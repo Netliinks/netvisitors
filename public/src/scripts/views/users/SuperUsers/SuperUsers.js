@@ -901,10 +901,10 @@ export class SuperUsers {
             // @ts-ignore
             new QRious({
                 element: qr,
-                value: data.id, // La URL o el texto
+                value: data.id,
                 size: 250,
-                backgroundAlpha: 1, // 0 para fondo transparente
-                foreground: "#1D4C82FF", // Color del QR
+                backgroundAlpha: 1,
+                foreground: "#1D4C82FF",
                 level: "H", // Puede ser L,M,Q y H (L es el de menor nivel, H el mayor)
             });
             download(qr, data);

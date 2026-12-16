@@ -136,6 +136,7 @@ export class Dashboard {
             <span>Tiempo Promedio</span>
             <strong id="kpi-avg-time">0 min</strong>
             <small id="kpi-avg-detail">Máx: 0 min · Total: 0 hrs</small>
+            <small id="kpi-avg-closed-count">Calculado con 0 visitas cerradas</small>
           </article>
           <article class="trace-kpi">
             <span>Pico de Ingresos</span>
@@ -150,7 +151,8 @@ export class Dashboard {
           <article class="trace-kpi trace-kpi-alert">
             <span>Salida no registrada (&ge;24 h)</span>
             <strong id="kpi-inside-over24">0</strong>
-            <small>Visitas sin salida registrada</small>
+            <small id="kpi-inside-over24-detail">Visitas sin salida registrada</small>
+            <small id="kpi-inside-over24-percentage" class="trace-kpi-secondary-detail">0% de las visitas del período</small>
           </article>
         </section>
 
@@ -280,6 +282,7 @@ export class Dashboard {
                 </tbody>
               </table>
             </div>
+            <div class="trace-dept-unassigned hidden" id="dept-unassigned-summary"></div>
             <div class="trace-ranking-pagination" id="dept-ranking-pagination">
               <span class="pagination_info" id="dept-ranking-page-info">Mostrando 0 de 0 departamentos</span>
               <div class="pagination_controls">
@@ -329,11 +332,12 @@ export class Dashboard {
                       <th>Ingresos</th>
                       <th>Prom. Permanencia</th>
                       <th>Máx. Permanencia</th>
-                      <th>Adentro Ahora</th>
+                      <th>Adentro Ahora (&lt;24 h)</th>
+                      <th>Salida no registrada (&ge;24 h, período)</th>
                     </tr>
                   </thead>
                   <tbody id="vehicle-type-tbody">
-                    <tr><td colspan="5" class="text-center">Cargando métricas vehiculares...</td></tr>
+                    <tr><td colspan="6" class="text-center">Cargando métricas vehiculares...</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -371,7 +375,7 @@ export class Dashboard {
             <p>Jornadas de asistencia, reportes de novedades y cumplimiento de rutinas.</p>
           </div>
 
-          <div class="trace-dashboard-grid trace-dashboard-grid--three margin_t_16">
+          <div class="trace-dashboard-grid trace-dashboard-grid--two margin_t_16">
             <article class="trace-panel">
               <div class="trace-panel-heading">
                 <div>
@@ -420,32 +424,58 @@ export class Dashboard {
                 <small>Horas prom / jornada: 0 hrs</small>
               </div>
             </article>
+          </div>
 
-            <article class="trace-panel">
-              <div class="trace-panel-heading">
-                <div>
-                  <h3><i class="fa-solid fa-route margin_r_8 color_primary"></i>Rondas Realizadas</h3>
-                  <p>Cumplimiento de rutinas completas.</p>
-                </div>
+          <article class="trace-panel margin_t_16">
+            <div class="trace-panel-heading">
+              <div>
+                <h3><i class="fa-solid fa-route margin_r_8 color_primary"></i>Rondas Realizadas</h3>
+                <p>Cumplimiento de rutinas completas.</p>
               </div>
-              <div class="trace-sec-body margin_t_16">
-                <div class="sec_stat">
-                  <strong id="sec-rondas-rounds">0</strong>
-                  <span>Rondas Completas</span>
-                </div>
-                <div class="sec_stat">
-                  <strong id="sec-rondas-points">0</strong>
-                  <span>Puntos Configurados</span>
-                </div>
+            </div>
+            <div class="trace-sec-body trace-sec-body--three margin_t_16">
+              <div class="sec_stat">
+                <strong id="sec-rondas-rounds">0</strong>
+                <span>Rondas Completas</span>
               </div>
-              <div class="trace-sec-footer margin_t_12" id="sec-rondas-top3">
+              <div class="sec_stat">
+                <strong id="sec-rondas-points">0</strong>
+                <span>Puntos Configurados</span>
+              </div>
+              <div class="sec_stat">
+                <strong id="sec-rondas-registers">0</strong>
+                <span>Marcaciones de rutinas en el período</span>
+              </div>
+            </div>
+            <div class="trace-rounds-info-bar margin_t_12">
+              <div class="trace-sec-footer" id="sec-rondas-top3">
                 <small>Puntos con más lecturas: Sin registros</small>
               </div>
               <div class="trace-sec-footer" id="sec-rondas-last">
                 <small>Última ronda: --</small>
               </div>
-            </article>
-          </div>
+            </div>
+            <div class="trace-dashboard-grid trace-dashboard-grid--two margin_t_16 trace-rounds-charts-grid">
+              <div class="trace-rounds-chart-col">
+                <div class="trace-rounds-points-heading">
+                  <h4><i class="fa-solid fa-chart-bar margin_r_8 color_primary"></i>Marcaciones por punto</h4>
+                </div>
+                <div class="trace-rounds-points-scroll margin_t_8">
+                  <div class="trace-rounds-points-chart" id="chart-rounds-points-container">
+                    <canvas id="chart-rounds-points"></canvas>
+                  </div>
+                </div>
+              </div>
+              <div class="trace-rounds-chart-col">
+                <div class="trace-rounds-points-heading">
+                  <h4><i class="fa-solid fa-calendar-days margin_r_8 color_primary"></i>Rondas completas por fecha</h4>
+                </div>
+                <div class="trace-chart trace-rounds-chart margin_t_8">
+                  <canvas id="chart-rounds-series"></canvas>
+                </div>
+              </div>
+            </div>
+          </article>
         </section>
 
         <!-- SECCIÓN 5: PERSONAS QUE SIGUEN ADENTRO -->
@@ -1072,6 +1102,10 @@ export class Dashboard {
         const avgDetail = document.getElementById('kpi-avg-detail');
         if (avgDetail)
             avgDetail.textContent = `Máx: ${tCard.maxMinutes || 0} min · Total: ${tCard.totalHours || 0} hrs`;
+        const avgClosedCount = document.getElementById('kpi-avg-closed-count');
+        if (avgClosedCount) {
+            avgClosedCount.textContent = `Calculado con ${tCard.closedVisits || 0} visitas cerradas`;
+        }
         // Tarjeta 4: Día / Hora Pico
         const pCard = data.peakTimeCard || {};
         const peakLbl = document.getElementById('kpi-peak-label');
@@ -1091,6 +1125,13 @@ export class Dashboard {
         const in24h = document.getElementById('kpi-inside-over24');
         if (in24h)
             in24h.textContent = `${iCard.over24Hours || 0}`;
+        const in24hDetail = document.getElementById('kpi-inside-over24-detail');
+        if (in24hDetail)
+            in24hDetail.textContent = 'Visitas sin salida registrada';
+        const in24hPercentage = document.getElementById('kpi-inside-over24-percentage');
+        if (in24hPercentage) {
+            in24hPercentage.textContent = `${iCard.over24Percentage || 0}% de las visitas del período`;
+        }
     }
     renderCharts(data) {
         // 1. Ingresos QR vs Garita
@@ -1166,7 +1207,7 @@ export class Dashboard {
           <tr>
             <td><b>${this.escapeHtml(String(tag.tagName || 'Sin nombre'))}</b></td>
             <td>${tag.count || 0}</td>
-            <td>${tag.averageMinutes || 0} min</td>
+            <td>${tag.completedStays > 0 ? `${tag.averageMinutes} min` : 'Sin datos'}</td>
           </tr>
         `).join('');
             }
@@ -1174,7 +1215,17 @@ export class Dashboard {
     }
     renderDepartmentRanking(data, resetPage = true) {
         if (resetPage) {
-            this.departmentRankingData = data.departmentRanking || {};
+            const ranking = data.departmentRanking || {};
+            const departments = Array.isArray(ranking.departments) ? ranking.departments : [];
+            const unassignedDepartmentRows = departments.filter((department) => String(department.departmentName || '').trim().toUpperCase() === 'N/A');
+            this.departmentRankingData = {
+                ...ranking,
+                departments: departments.filter((department) => String(department.departmentName || '').trim().toUpperCase() !== 'N/A'),
+                unassignedVisitCount: (Number(ranking.unassignedVisitCount) || 0)
+                    + unassignedDepartmentRows.reduce((total, department) => total + (Number(department.visitCount) || 0), 0),
+                unassignedPeopleCount: (Number(ranking.unassignedPeopleCount) || 0)
+                    + unassignedDepartmentRows.reduce((total, department) => total + (Number(department.peopleCount) || 0), 0)
+            };
             this.departmentRankingPage = 1;
         }
         const ranking = this.departmentRankingData;
@@ -1182,14 +1233,13 @@ export class Dashboard {
         const tbody = document.getElementById('dept-ranking-tbody');
         if (!tbody)
             return;
+        this.renderUnassignedDepartmentSummary(ranking);
         const searchInput = document.getElementById('dept-ranking-search');
         const searchTerm = this.normalizeDepartmentSearch(searchInput ? searchInput.value.trim() : '');
-        const showUnassigned = ranking.unassignedVisitCount > 0
-            && (!searchTerm || this.normalizeDepartmentSearch('Sin departamento asignado').includes(searchTerm));
-        if (list.length === 0 && !showUnassigned) {
+        if (list.length === 0) {
             const emptyMessage = searchTerm
                 ? 'No se encontraron departamentos con ese nombre.'
-                : 'Sin visitas registradas por departamento en el período.';
+                : 'Sin visitas registradas en áreas asignadas en el período.';
             tbody.innerHTML = `<tr><td colspan="4" class="text-center">${emptyMessage}</td></tr>`;
             this.updateDepartmentRankingPagination(0, 0);
             return;
@@ -1206,18 +1256,26 @@ export class Dashboard {
         <td>${dept.peopleCount || 0} personas distintas</td>
       </tr>
     `).join('');
-        if (showUnassigned) {
-            html += `
-        <tr class="trace-row-unassigned">
-          <td>--</td>
-          <td><i>Sin departamento asignado</i></td>
-          <td>${ranking.unassignedVisitCount} visitas</td>
-          <td>${ranking.unassignedPeopleCount} personas distintas</td>
-        </tr>
-      `;
-        }
         tbody.innerHTML = html;
         this.updateDepartmentRankingPagination(list.length, totalPages);
+    }
+    renderUnassignedDepartmentSummary(ranking) {
+        const summary = document.getElementById('dept-unassigned-summary');
+        if (!summary)
+            return;
+        if (!(ranking.unassignedVisitCount > 0)) {
+            summary.classList.add('hidden');
+            summary.innerHTML = '';
+            return;
+        }
+        summary.classList.remove('hidden');
+        const visitCount = Number(ranking.unassignedVisitCount);
+        const peopleCount = Number(ranking.unassignedPeopleCount) || 0;
+        summary.innerHTML = `
+      <strong>Sin área asignada</strong>
+      <span>Total: ${visitCount} ${visitCount === 1 ? 'visita' : 'visitas'}</span>
+      <span>${peopleCount} ${peopleCount === 1 ? 'persona distinta' : 'personas distintas'}</span>
+    `;
     }
     getFilteredDepartmentRanking() {
         const departments = this.departmentRankingData.departments || [];
@@ -1279,16 +1337,17 @@ export class Dashboard {
         const tbody = document.getElementById('vehicle-type-tbody');
         if (tbody) {
             if (byType.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="5" class="text-center">Sin ingresos vehiculares en el período.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center">Sin ingresos vehiculares en el período.</td></tr>`;
             }
             else {
                 tbody.innerHTML = byType.map((v) => `
           <tr>
             <td><b>${v.typeName || 'General'}</b></td>
             <td>${v.entries || 0}</td>
-            <td>${v.averageStayMinutes || 0} min</td>
-            <td>${v.maximumStayMinutes || 0} min</td>
+            <td>${v.completedStays > 0 ? `${v.averageStayMinutes} min` : 'Sin datos'}</td>
+            <td>${v.completedStays > 0 ? `${v.maximumStayMinutes} min` : 'Sin datos'}</td>
             <td><b>${v.insideNow || 0}</b></td>
+            <td><b>${v.unregisteredExit || 0}</b></td>
           </tr>
         `).join('');
             }
@@ -1303,7 +1362,7 @@ export class Dashboard {
           <tr>
             <td><b>${this.escapeHtml(String(tag.tagName || 'Sin nombre'))}</b></td>
             <td>${tag.count || 0}</td>
-            <td>${tag.averageMinutes || 0} min</td>
+            <td>${tag.completedStays > 0 ? `${tag.averageMinutes} min` : 'Sin datos'}</td>
           </tr>
         `).join('');
             }
@@ -1356,9 +1415,12 @@ export class Dashboard {
         const rndPts = document.getElementById('sec-rondas-points');
         if (rndPts)
             rndPts.textContent = `${rnd.totalPointsVisited || 0}`;
+        const rndRegisters = document.getElementById('sec-rondas-registers');
+        if (rndRegisters)
+            rndRegisters.textContent = `${rnd.totalExecuted || 0}`;
         const topPointsContainer = document.getElementById('sec-rondas-top3');
         if (topPointsContainer && Array.isArray(rnd.top3Points) && rnd.top3Points.length > 0) {
-            const topList = rnd.top3Points.map((pt) => `${pt.pointName} (${pt.count})`).join(', ');
+            const topList = rnd.top3Points.map((point) => `${point.pointName} (${point.count})`).join(', ');
             topPointsContainer.innerHTML = `<small><b>Puntos con más lecturas:</b> ${topList}</small>`;
         }
         else if (topPointsContainer) {
@@ -1367,6 +1429,42 @@ export class Dashboard {
         const rndLast = document.getElementById('sec-rondas-last');
         if (rndLast)
             rndLast.textContent = `Última ronda completa: ${rnd.lastRondaTime || '--'}`;
+        const roundsSeries = rnd.timeSeries || [];
+        const roundsPeriodLabel = data.period === 'TODAY'
+            ? 'por hora'
+            : data.period === 'DAYS_7' ? 'por día' : 'por semana';
+        this.createOrUpdateChart('chart-rounds-series', 'bar', {
+            labels: roundsSeries.map((point) => point.pointName),
+            datasets: [{
+                    label: `Rondas completas ${roundsPeriodLabel}`,
+                    data: roundsSeries.map((point) => point.count),
+                    backgroundColor: '#6366f1'
+                }]
+        }, {
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        });
+        const pointReadings = Array.isArray(rnd.pointReadings) ? rnd.pointReadings : [];
+        const pointChartContainer = document.getElementById('chart-rounds-points-container');
+        const pointChartScroll = pointChartContainer ? pointChartContainer.parentElement : null;
+        if (pointChartContainer) {
+            pointChartContainer.style.height = `${Math.max(180, pointReadings.length * 28 + 40)}px`;
+        }
+        if (pointChartScroll)
+            pointChartScroll.classList.toggle('hidden', pointReadings.length === 0);
+        this.createOrUpdateChart('chart-rounds-points', 'bar', {
+            labels: pointReadings.map((point) => point.pointName || 'Sin nombre'),
+            datasets: [{
+                    label: 'Marcaciones',
+                    data: pointReadings.map((point) => point.count),
+                    backgroundColor: '#2f9b7e'
+                }]
+        }, {
+            indexAxis: 'y',
+            scales: {
+                x: { beginAtZero: true, ticks: { precision: 0 } },
+                y: { ticks: { autoSkip: false } }
+            }
+        });
     }
     createOrUpdateChart(canvasId, type, chartData, customOptions = {}) {
         if (this.chartsMap[canvasId]) {

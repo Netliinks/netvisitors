@@ -68,14 +68,14 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, unregistered
         { label: 'TIEMPO PROMEDIO', value: `${tCard.averageMinutes || 0} min`, detail: `Máx: ${tCard.maxMinutes || 0} min · Total: ${tCard.totalHours || 0}h` },
         { label: 'PICO DE INGRESOS', value: `${pCard.peakLabel || '--'}`, detail: `${pCard.peakCount || 0} ingresos` },
         { label: 'ADENTRO <24 H', value: `${iCard.totalInside || 0}`, detail: `QR ${iCard.qrInside || 0} · Garita ${iCard.garitaInside || 0} · >8h ${iCard.over8Hours || 0}` },
-        { label: 'SIN SALIDA >=24 H', value: `${iCard.over24Hours || 0}`, detail: 'Visitas sin salida registrada' }
+        { label: 'SIN SALIDA >=24 H', value: `${iCard.over24Hours || 0}`, detail: `${iCard.over24Percentage || 0}% de las visitas del período` }
     ];
     const cardWidth = contentWidth / kpiCards.length;
     kpiCards.forEach((card, idx) => {
         const cardX = margin + (idx * cardWidth);
         doc.setFillColor(248, 249, 252);
         doc.setDrawColor(220, 224, 235);
-        doc.roundedRect(cardX, y, cardWidth - 2, 18, 1.5, 1.5, 'FD');
+        doc.roundedRect(cardX, y, cardWidth - 2, 23, 1.5, 1.5, 'FD');
         doc.setTextColor(112, 111, 142);
         doc.setFont(undefined, 'bold');
         doc.setFontSize(6.5);
@@ -88,8 +88,11 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, unregistered
         doc.setFont(undefined, 'normal');
         doc.setFontSize(6);
         doc.text(card.detail, cardX + (cardWidth - 2) / 2, y + 15, { align: 'center' });
+        if (card.label === 'TIEMPO PROMEDIO') {
+            doc.text(`Calculado con ${tCard.closedVisits || 0} visitas cerradas`, cardX + (cardWidth - 2) / 2, y + 20, { align: 'center' });
+        }
     });
-    y += 24;
+    y += 29;
     // 2. SECCIÓN MÉTRICAS OPERATIVAS SECUNDARIAS
     drawSectionHeader('ASISTENCIA, NOVEDADES Y RONDAS REALIZADAS');
     const nov = metrics.novedades || {};
@@ -107,6 +110,7 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, unregistered
             ] },
         { title: 'RONDAS', lines: [
                 `Rondas completas: ${rnd.totalCompletedRounds || 0}`,
+                `Marcaciones cumplidas en el período: ${rnd.totalExecuted || 0}`,
                 `Puntos configurados: ${rnd.totalPointsVisited || 0}`,
                 `Última ronda completa: ${val(rnd.lastRondaTime)}`,
                 `Detalle de puntos: ${routinePoints || 'Sin datos'}`
@@ -257,28 +261,30 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, unregistered
             `${department.peopleCount || 0}`
         ])
         : [];
-    if (departmentRanking.unassignedVisitCount > 0) {
-        departmentRows.push([
-            'Sin área asignada',
-            `${departmentRanking.unassignedVisitCount}`,
-            `${departmentRanking.unassignedPeopleCount || 0}`
-        ]);
-    }
     drawReportTable('RANKING DE DEPARTAMENTOS MÁS VISITADOS', ['DEPARTAMENTO', 'VISITAS', 'PERSONAS'], departmentRows, [153, 60, 60]);
+    if (departmentRanking.unassignedVisitCount > 0) {
+        ensureSectionSpace(8, 'DEPARTAMENTOS SIN ASIGNACIÓN (CONTINUACIÓN)');
+        doc.setTextColor(112, 111, 142);
+        doc.setFont(undefined, 'normal');
+        doc.setFontSize(7);
+        doc.text(`Sin área asignada: ${departmentRanking.unassignedVisitCount} visitas`, margin + 2, y + 4);
+        y += 8;
+    }
     const vehicleMetrics = metrics.vehicleMetrics || {};
     const vehicleTypes = Array.isArray(vehicleMetrics.byType) ? vehicleMetrics.byType : [];
-    drawReportTable('INGRESOS Y PERMANENCIA VEHICULAR POR TIPO', ['TIPO', 'INGRESOS', 'PROMEDIO', 'MÁXIMO', 'ADENTRO AHORA'], vehicleTypes.map((vehicle) => [
+    drawReportTable('INGRESOS Y PERMANENCIA VEHICULAR POR TIPO', ['TIPO', 'INGRESOS', 'PROMEDIO', 'MÁXIMO', 'ADENTRO <24 H', 'SIN SALIDA >=24 H'], vehicleTypes.map((vehicle) => [
         val(vehicle.typeName),
         `${vehicle.entries || 0}`,
-        `${vehicle.averageStayMinutes || 0} min`,
-        `${vehicle.maximumStayMinutes || 0} min`,
-        `${vehicle.insideNow || 0}`
-    ]), [52, 40, 60, 60, 61]);
+        vehicle.completedStays > 0 ? `${vehicle.averageStayMinutes} min` : 'Sin datos',
+        vehicle.completedStays > 0 ? `${vehicle.maximumStayMinutes} min` : 'Sin datos',
+        `${vehicle.insideNow || 0}`,
+        `${vehicle.unregisteredExit || 0}`
+    ]), [42, 32, 49, 45, 46, 59]);
     const vehicleTags = Array.isArray(vehicleMetrics.byTag) ? vehicleMetrics.byTag : [];
     drawReportTable('VEHÍCULOS POR ETIQUETA', ['ETIQUETA', 'VEHÍCULOS', 'PROMEDIO DE PERMANENCIA'], vehicleTags.map((tag) => [
         val(tag.tagName),
         `${tag.count || 0}`,
-        `${tag.averageMinutes || 0} min`
+        tag.completedStays > 0 ? `${tag.averageMinutes} min` : 'Sin datos'
     ]), [120, 55, 96]);
     const vehicleSeries = Array.isArray(vehicleMetrics.timeSeries) ? vehicleMetrics.timeSeries : [];
     drawReportTable('VEHÍCULOS POR HORA / DÍA', ['PERÍODO', 'CAMIONES', 'LIVIANOS', 'SIN TIPO', 'OTROS TIPOS'], vehicleSeries.map((row) => [

@@ -9,7 +9,7 @@ export const TaskManager = {
             currentItem: 0,
             progress: 0,
             message: "Iniciando...",
-            status: "running", // running, finished, error, cancelled
+            status: "running",
             startTime: Date.now(),
             errors: [],
             warnings: [],
@@ -40,7 +40,7 @@ export const TaskManager = {
         if (task) {
             task.logs.push({
                 message,
-                type, // info, success, warning, error
+                type,
                 timestamp: new Date().toLocaleTimeString()
             });
             TaskManager._notify();
