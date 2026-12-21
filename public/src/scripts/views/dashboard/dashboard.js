@@ -451,14 +451,8 @@ export class Dashboard {
               <small>Cumplidas: 0 · No cumplidas: 0</small>
             </div>
             <div class="trace-rounds-info-bar margin_t_12">
-              <div class="trace-sec-footer" id="sec-rondas-full-cycles">
-                <small>Ciclos completos: 0</small>
-              </div>
               <div class="trace-sec-footer" id="sec-rondas-top3">
                 <small>Puntos con más lecturas: Sin registros</small>
-              </div>
-              <div class="trace-sec-footer" id="sec-rondas-last">
-                <small>Última ronda: --</small>
               </div>
             </div>
             <div class="trace-dashboard-grid trace-dashboard-grid--two margin_t_16 trace-rounds-charts-grid">
@@ -474,7 +468,7 @@ export class Dashboard {
               </div>
               <div class="trace-rounds-chart-col">
                 <div class="trace-rounds-points-heading">
-                  <h4><i class="fa-solid fa-calendar-days margin_r_8 color_primary"></i>Rondas completas por fecha</h4>
+                  <h4><i class="fa-solid fa-calendar-days margin_r_8 color_primary"></i>Rutinas cumplidas por día</h4>
                 </div>
                 <div class="trace-chart trace-rounds-chart margin_t_8">
                   <canvas id="chart-rounds-series"></canvas>
@@ -1413,7 +1407,7 @@ export class Dashboard {
         if (astHoursContainer) {
             astHoursContainer.innerHTML = `<small><b>Horas prom / jornada:</b> ${ast.averageHoursPerWorkday || 0} hrs</small>`;
         }
-        // Rondas (Mockup v2: rondas completas y puntos)
+        // Rutinas cumplidas y puntos
         const rnd = data.rondas || {};
         const rndCompliance = document.getElementById('sec-rondas-compliance');
         if (rndCompliance)
@@ -1432,10 +1426,6 @@ export class Dashboard {
             complianceBreakdown.innerHTML =
                 `<small>Cumplidas: ${completedMarkers} · No cumplidas: ${notCompletedMarkers}</small>`;
         }
-        const completeCycles = document.getElementById('sec-rondas-full-cycles');
-        if (completeCycles) {
-            completeCycles.innerHTML = `<small>Ciclos completos: ${rnd.totalCompletedRounds || 0}</small>`;
-        }
         const topPointsContainer = document.getElementById('sec-rondas-top3');
         if (topPointsContainer && Array.isArray(rnd.top3Points) && rnd.top3Points.length > 0) {
             const topList = rnd.top3Points.map((point) => `${point.pointName} (${point.count})`).join(', ');
@@ -1444,17 +1434,11 @@ export class Dashboard {
         else if (topPointsContainer) {
             topPointsContainer.innerHTML = `<small>Puntos con más lecturas: Sin registros</small>`;
         }
-        const rndLast = document.getElementById('sec-rondas-last');
-        if (rndLast)
-            rndLast.textContent = `Última ronda completa: ${rnd.lastRondaTime || '--'}`;
         const roundsSeries = rnd.timeSeries || [];
-        const roundsPeriodLabel = data.period === 'TODAY'
-            ? 'por hora'
-            : data.period === 'DAYS_7' ? 'por día' : 'por semana';
         this.createOrUpdateChart('chart-rounds-series', 'bar', {
             labels: roundsSeries.map((point) => point.pointName),
             datasets: [{
-                    label: `Rondas completas ${roundsPeriodLabel}`,
+                    label: 'Rutinas cumplidas',
                     data: roundsSeries.map((point) => point.count),
                     backgroundColor: '#6366f1'
                 }]

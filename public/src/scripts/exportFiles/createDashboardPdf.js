@@ -110,10 +110,9 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, unregistered
             ] },
         { title: 'RONDAS', lines: [
                 `Cumplimiento: ${rnd.compliancePercentage || 0}% (${rnd.totalExecuted || 0} de ${(rnd.totalExecuted || 0) + (rnd.totalNotExecuted || 0)} intervalos)`,
+                `Rutinas cumplidas: ${rnd.totalExecuted || 0}`,
                 `Intervalos no cumplidos: ${rnd.totalNotExecuted || 0}`,
-                `Ciclos completos: ${rnd.totalCompletedRounds || 0}`,
                 `Puntos configurados: ${rnd.totalPointsVisited || 0}`,
-                `Última ronda completa: ${val(rnd.lastRondaTime)}`,
                 `Detalle de puntos: ${routinePoints || 'Sin datos'}`
             ] }
     ];
@@ -297,9 +296,9 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, unregistered
     ]), [73, 50, 50, 50, 50]);
     const stateSeries = Array.isArray(metrics.ingressStateChart) ? metrics.ingressStateChart : [];
     drawReportTable('ESTADO DE LOS INGRESOS', ['ESTADO', 'VISITAS'], stateSeries.map((state) => [val(state.stateName), `${state.count || 0}`]), [180, 93]);
-    // 4. RONDAS COMPLETAS Y LECTURAS POR PUNTO
+    // 4. RUTINAS CUMPLIDAS POR DÍA Y LECTURAS POR PUNTO
     const roundsSeries = Array.isArray(rnd.timeSeries) ? rnd.timeSeries : [];
-    drawReportTable('RONDAS COMPLETAS POR PERÍODO', ['PERÍODO', 'RONDAS COMPLETAS'], roundsSeries.map((point) => [val(point.pointName), `${point.count || 0}`]), [180, 93]);
+    drawReportTable('RUTINAS CUMPLIDAS POR DÍA', ['DÍA', 'RUTINAS CUMPLIDAS'], roundsSeries.map((point) => [val(point.pointName), `${point.count || 0}`]), [180, 93]);
     const pointReadings = Array.isArray(rnd.pointReadings) ? rnd.pointReadings : [];
     drawReportTable('LECTURAS CUMPLIDAS POR PUNTO', ['PUNTO', 'LECTURAS'], pointReadings.map((point) => [val(point.pointName), `${point.count || 0}`]), [180, 93]);
     // 5. LISTADOS DE VISITAS SEPARADOS POR TIEMPO SIN SALIDA
