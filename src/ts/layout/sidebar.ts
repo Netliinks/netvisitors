@@ -5,6 +5,7 @@
 //
 import { Config } from ".././Configs.js"
 import { InterfaceElement } from "../types.js"
+import { getUserInfo, getEntityData } from "../endpoints.js"
 // Views
 import { Dashboard } from "../views/dashboard/dashboard.js"
 import { Notes } from "../views/binnacle/notes/NotesView.js"
@@ -28,8 +29,27 @@ import { AnnouncementsView } from "../views/announcements/AnnouncementsView.js"
 import { Settings } from "../views/settings/Settings.js"
 export class Sidebar {
     private sidebarContainer: InterfaceElement = document.getElementById('app-sidebar')
-    public render(): void {
+    public async render(): Promise<void> {
       const customerId = localStorage.getItem('customer_id');
+      let isDashboardEnabled = false;
+      try {
+        const currentUser: any = await getUserInfo();
+        if (currentUser?.attributes?.id) {
+          const user: any = await getEntityData('User', `${currentUser.attributes.id}`);
+          isDashboardEnabled = user?.business?.netVisitorsDashboardEnabled === true;
+        }
+      } catch (err) {
+        console.error('Error al verificar netVisitorsDashboardEnabled:', err);
+      }
+
+      const dashboardOptionHtml = isDashboardEnabled ? `
+            <div class="sidebar_item">
+              <span class="sidebar_item_label" id="render-dashboard">
+                <i class="fa-regular fa-chart-simple"></i> <div class="label">Indicadores</div>
+              </span>
+            </div>
+      ` : '';
+
       if(customerId == "c7afa17d-0544-7351-f50f-b5630a6a93c7"){
 this.sidebarContainer.innerHTML = `
     <div class="app_sidebar_container">
@@ -38,11 +58,7 @@ this.sidebarContainer.innerHTML = `
           <div class="sidebar_header"></div>
 
           <div class="sidebar_items"  style="overflow-y:scroll; height: 100%; <!-- max-height: 45rem; --> ">
-            <div class="sidebar_item">
-              <span class="sidebar_item_label" id="render-dashboard">
-                <i class="fa-regular fa-chart-simple"></i> <div class="label">Indicadores</div>
-              </span>
-            </div>
+            ${dashboardOptionHtml}
 
             <div class="sidebar_item">
               <span class="sidebar_item_label">
@@ -219,11 +235,7 @@ this.sidebarContainer.innerHTML = `
           <div class="sidebar_header"></div>
 
           <div class="sidebar_items"  style="overflow-y:scroll; height: 100%; <!-- max-height: 45rem; --> ">
-            <div class="sidebar_item">
-              <span class="sidebar_item_label" id="render-dashboard">
-                <i class="fa-regular fa-chart-simple"></i> <div class="label">Indicadores</div>
-              </span>
-            </div>
+            ${dashboardOptionHtml}
 
             <div class="sidebar_item">
               <span class="sidebar_item_label">

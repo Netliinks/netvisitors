@@ -109,8 +109,9 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, unregistered
                 `Promedio por jornada completa: ${ast.averageHoursPerWorkday || 0} h`
             ] },
         { title: 'RONDAS', lines: [
-                `Rondas completas: ${rnd.totalCompletedRounds || 0}`,
-                `Marcaciones cumplidas en el período: ${rnd.totalExecuted || 0}`,
+                `Cumplimiento: ${rnd.compliancePercentage || 0}% (${rnd.totalExecuted || 0} de ${(rnd.totalExecuted || 0) + (rnd.totalNotExecuted || 0)} intervalos)`,
+                `Intervalos no cumplidos: ${rnd.totalNotExecuted || 0}`,
+                `Ciclos completos: ${rnd.totalCompletedRounds || 0}`,
                 `Puntos configurados: ${rnd.totalPointsVisited || 0}`,
                 `Última ronda completa: ${val(rnd.lastRondaTime)}`,
                 `Detalle de puntos: ${routinePoints || 'Sin datos'}`

@@ -430,13 +430,13 @@ export class Dashboard {
             <div class="trace-panel-heading">
               <div>
                 <h3><i class="fa-solid fa-route margin_r_8 color_primary"></i>Rondas Realizadas</h3>
-                <p>Cumplimiento de rutinas completas.</p>
+                <p>Porcentaje de intervalos cumplidos sobre los intervalos evaluados en el período.</p>
               </div>
             </div>
             <div class="trace-sec-body trace-sec-body--three margin_t_16">
               <div class="sec_stat">
-                <strong id="sec-rondas-rounds">0</strong>
-                <span>Rondas Completas</span>
+                <strong id="sec-rondas-compliance">0%</strong>
+                <span>Cumplimiento</span>
               </div>
               <div class="sec_stat">
                 <strong id="sec-rondas-points">0</strong>
@@ -444,10 +444,16 @@ export class Dashboard {
               </div>
               <div class="sec_stat">
                 <strong id="sec-rondas-registers">0</strong>
-                <span>Marcaciones de rutinas en el período</span>
+                <span>Intervalos Evaluados</span>
               </div>
             </div>
+            <div class="trace-sec-footer margin_t_12" id="sec-rondas-compliance-breakdown">
+              <small>Cumplidas: 0 · No cumplidas: 0</small>
+            </div>
             <div class="trace-rounds-info-bar margin_t_12">
+              <div class="trace-sec-footer" id="sec-rondas-full-cycles">
+                <small>Ciclos completos: 0</small>
+              </div>
               <div class="trace-sec-footer" id="sec-rondas-top3">
                 <small>Puntos con más lecturas: Sin registros</small>
               </div>
@@ -1409,15 +1415,27 @@ export class Dashboard {
         }
         // Rondas (Mockup v2: rondas completas y puntos)
         const rnd = data.rondas || {};
-        const rndRounds = document.getElementById('sec-rondas-rounds');
-        if (rndRounds)
-            rndRounds.textContent = `${rnd.totalCompletedRounds || 0}`;
+        const rndCompliance = document.getElementById('sec-rondas-compliance');
+        if (rndCompliance)
+            rndCompliance.textContent = `${rnd.compliancePercentage || 0}%`;
         const rndPts = document.getElementById('sec-rondas-points');
         if (rndPts)
             rndPts.textContent = `${rnd.totalPointsVisited || 0}`;
         const rndRegisters = document.getElementById('sec-rondas-registers');
+        const completedMarkers = Number(rnd.totalExecuted) || 0;
+        const notCompletedMarkers = Number(rnd.totalNotExecuted) || 0;
+        const evaluatedMarkers = completedMarkers + notCompletedMarkers;
         if (rndRegisters)
-            rndRegisters.textContent = `${rnd.totalExecuted || 0}`;
+            rndRegisters.textContent = `${evaluatedMarkers}`;
+        const complianceBreakdown = document.getElementById('sec-rondas-compliance-breakdown');
+        if (complianceBreakdown) {
+            complianceBreakdown.innerHTML =
+                `<small>Cumplidas: ${completedMarkers} · No cumplidas: ${notCompletedMarkers}</small>`;
+        }
+        const completeCycles = document.getElementById('sec-rondas-full-cycles');
+        if (completeCycles) {
+            completeCycles.innerHTML = `<small>Ciclos completos: ${rnd.totalCompletedRounds || 0}</small>`;
+        }
         const topPointsContainer = document.getElementById('sec-rondas-top3');
         if (topPointsContainer && Array.isArray(rnd.top3Points) && rnd.top3Points.length > 0) {
             const topList = rnd.top3Points.map((point) => `${point.pointName} (${point.count})`).join(', ');
