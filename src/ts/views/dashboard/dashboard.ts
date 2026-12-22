@@ -176,6 +176,11 @@ export class Dashboard implements NDashbd.IRender {
             <small id="kpi-inside-over24-detail">Visitas sin salida registrada</small>
             <small id="kpi-inside-over24-percentage" class="trace-kpi-secondary-detail">0% de las visitas del período</small>
           </article>
+          <article class="trace-kpi trace-kpi-alert">
+            <span>Abiertas tras último corte</span>
+            <strong id="kpi-inside-open-cutoff">0</strong>
+            <small id="kpi-inside-open-cutoff-detail">Visitas en curso (post-corte)</small>
+          </article>
         </section>
 
         <!-- SECCIÓN 1: OPERACIÓN E INGRESOS -->
@@ -1235,6 +1240,11 @@ export class Dashboard implements NDashbd.IRender {
     const in24hPercentage = document.getElementById('kpi-inside-over24-percentage')
     if (in24hPercentage) {
       in24hPercentage.textContent = `${iCard.over24Percentage || 0}% de las visitas del período`
+    }
+
+    const inOpenCutoff = document.getElementById('kpi-inside-open-cutoff')
+    if (inOpenCutoff) {
+      inOpenCutoff.textContent = `${iCard.openCutoffVisits || 0}`
     }
   }
 

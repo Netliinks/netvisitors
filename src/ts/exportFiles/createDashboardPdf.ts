@@ -92,7 +92,8 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, unregistered
         { label: 'TIEMPO PROMEDIO', value: `${tCard.averageMinutes || 0} min`, detail: `Máx: ${tCard.maxMinutes || 0} min · Total: ${tCard.totalHours || 0}h` },
         { label: 'PICO DE INGRESOS', value: `${pCard.peakLabel || '--'}`, detail: `${pCard.peakCount || 0} ingresos` },
         { label: 'ADENTRO <24 H', value: `${iCard.totalInside || 0}`, detail: `QR ${iCard.qrInside || 0} · Garita ${iCard.garitaInside || 0} · >8h ${iCard.over8Hours || 0}` },
-        { label: 'SIN SALIDA >=24 H', value: `${iCard.over24Hours || 0}`, detail: `${iCard.over24Percentage || 0}% de las visitas del período` }
+        { label: 'SIN SALIDA >=24 H', value: `${iCard.over24Hours || 0}`, detail: `${iCard.over24Percentage || 0}% del período` },
+        { label: 'ABIERTAS POST-CORTE', value: `${iCard.openCutoffVisits || 0}`, detail: 'Visitas en curso tras último corte' }
     ];
 
     const cardWidth = contentWidth / kpiCards.length;
