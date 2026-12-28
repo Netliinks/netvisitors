@@ -176,11 +176,6 @@ export class Dashboard implements NDashbd.IRender {
             <small id="kpi-inside-over24-detail">Visitas sin salida registrada</small>
             <small id="kpi-inside-over24-percentage" class="trace-kpi-secondary-detail">0% de las visitas del período</small>
           </article>
-          <article class="trace-kpi trace-kpi-alert">
-            <span>Abiertas tras último corte</span>
-            <strong id="kpi-inside-open-cutoff">0</strong>
-            <small id="kpi-inside-open-cutoff-detail">Visitas en curso (post-corte)</small>
-          </article>
         </section>
 
         <!-- SECCIÓN 1: OPERACIÓN E INGRESOS -->
@@ -426,10 +421,10 @@ export class Dashboard implements NDashbd.IRender {
               <div class="trace-panel-heading">
                 <div>
                   <h3><i class="fa-solid fa-user-check margin_r_8 color_primary"></i>Asistencia y Jornadas</h3>
-                  <p>Personas marcadas, jornadas completas y jornadas sin salida registrada.</p>
+                  <p>Personas marcadas, jornadas registradas, salidas sólo registradas, jornadas completas y jornadas sin salida.</p>
                 </div>
               </div>
-              <div class="trace-sec-body trace-sec-body--four margin_t_16">
+              <div class="trace-sec-body trace-sec-body--five margin_t_16">
                 <div class="sec_stat">
                   <strong id="sec-asistencia-people">0</strong>
                   <span>Personas Marcadas</span>
@@ -437,6 +432,10 @@ export class Dashboard implements NDashbd.IRender {
                 <div class="sec_stat">
                   <strong id="sec-asistencia-registered">0</strong>
                   <span>Jornadas Registradas</span>
+                </div>
+                <div class="sec_stat">
+                  <strong id="sec-asistencia-only-egress">0</strong>
+                  <span>Solo Salidas Registradas</span>
                 </div>
                 <div class="sec_stat">
                   <strong id="sec-asistencia-complete">0</strong>
@@ -457,25 +456,22 @@ export class Dashboard implements NDashbd.IRender {
             <div class="trace-panel-heading">
               <div>
                 <h3><i class="fa-solid fa-route margin_r_8 color_primary"></i>Rondas Realizadas</h3>
-                <p>Porcentaje de intervalos cumplidos sobre los intervalos evaluados en el período.</p>
+                <p>Marcaciones de rutinas cumplidas, puntos recorridos y promedio por noche/día en el período.</p>
               </div>
             </div>
             <div class="trace-sec-body trace-sec-body--three margin_t_16">
               <div class="sec_stat">
-                <strong id="sec-rondas-compliance">0%</strong>
-                <span>Cumplimiento</span>
+                <strong id="sec-rondas-executed">0</strong>
+                <span>Rondas realizadas</span>
               </div>
               <div class="sec_stat">
                 <strong id="sec-rondas-points">0</strong>
-                <span>Puntos Configurados</span>
+                <span>Puntos recorridos</span>
               </div>
               <div class="sec_stat">
-                <strong id="sec-rondas-registers">0</strong>
-                <span>Intervalos Evaluados</span>
+                <strong id="sec-rondas-avg">0</strong>
+                <span>Promedio por noche/día</span>
               </div>
-            </div>
-            <div class="trace-sec-footer margin_t_12" id="sec-rondas-compliance-breakdown">
-              <small>Cumplidas: 0 · No cumplidas: 0</small>
             </div>
             <div class="trace-rounds-info-bar margin_t_12">
               <div class="trace-sec-footer" id="sec-rondas-top3">
@@ -509,14 +505,14 @@ export class Dashboard implements NDashbd.IRender {
         <section class="trace-dashboard-section margin_t_28">
           <div class="trace-section-heading">
             <h2>Personas en Instalaciones</h2>
-            <p>Visitas sin salida registradas hace menos de 24 horas y, por separado, visitas con 24 horas o más.</p>
+            <p>Visitas sin salida registradas hace menos de 24 horas.</p>
           </div>
 
           <article class="trace-panel margin_t_16">
             <div class="trace-panel-heading align-center">
               <h3><i class="fa-solid fa-users-rectangle margin_r_8"></i> Siguen Adentro (&lt;24 h)</h3>
               <div class="search_input_wrapper">
-                <input type="text" id="active-visitors-search" placeholder="Buscar por DNI o Nombre..." class="trace-table-search" />
+                <input type="text" id="active-visitors-search" placeholder="Buscar por Nombre..." class="trace-table-search" />
               </div>
             </div>
 
@@ -524,18 +520,16 @@ export class Dashboard implements NDashbd.IRender {
               <table>
                 <thead>
                   <tr>
-                    <th>DNI</th>
                     <th>Nombre Completo</th>
                     <th>Origen</th>
                     <th>Ingreso</th>
                     <th>Sede / Depto</th>
-                    <th>Autorizado por</th>
                     <th>Horas Adentro</th>
                     <th>Estado / Alerta</th>
                   </tr>
                 </thead>
                 <tbody id="active-visitors-tbody">
-                  <tr><td colspan="8" class="text-center">Cargando visitantes...</td></tr>
+                  <tr><td colspan="6" class="text-center">Cargando visitantes...</td></tr>
                 </tbody>
               </table>
             </div>
@@ -557,59 +551,6 @@ export class Dashboard implements NDashbd.IRender {
                   <i class="fa-solid fa-chevron-left margin_r_4"></i> Anterior
                 </button>
                 <button type="button" class="btn btn_secondary btn_period" id="btn-active-next" disabled>
-                  Siguiente <i class="fa-solid fa-chevron-right margin_l_4"></i>
-                </button>
-              </div>
-            </div>
-          </article>
-
-          <article class="trace-panel margin_t_16">
-            <div class="trace-panel-heading align-center">
-              <div>
-                <h3><i class="fa-solid fa-triangle-exclamation margin_r_8 text_danger"></i> Salida no registrada (&ge;24 h)</h3>
-                <small id="unregistered-exit-total">0 visitas</small>
-              </div>
-              <div class="search_input_wrapper">
-                <input type="text" id="unregistered-exit-search" placeholder="Buscar por DNI o Nombre..." class="trace-table-search" />
-              </div>
-            </div>
-
-            <div class="trace-operator-table margin_t_16">
-              <table>
-                <thead>
-                  <tr>
-                    <th>DNI</th>
-                    <th>Nombre Completo</th>
-                    <th>Origen</th>
-                    <th>Ingreso</th>
-                    <th>Sede / Depto</th>
-                    <th>Autorizado por</th>
-                    <th>Horas Adentro</th>
-                    <th>Estado</th>
-                  </tr>
-                </thead>
-                <tbody id="unregistered-exit-tbody">
-                  <tr><td colspan="8" class="text-center">Cargando visitas...</td></tr>
-                </tbody>
-              </table>
-            </div>
-
-            <div class="trace-table-pagination margin_t_16">
-              <div class="pagination_info">
-                <span id="unregistered-exit-page-info">Mostrando 0 - 0</span>
-              </div>
-              <div class="pagination_controls">
-                <label for="unregistered-exit-limit-select">Filas por página:</label>
-                <select id="unregistered-exit-limit-select" class="trace-select-filter margin_r_8">
-                  <option value="10">10</option>
-                  <option value="20" selected>20</option>
-                  <option value="50">50</option>
-                  <option value="100">100</option>
-                </select>
-                <button type="button" class="btn btn_secondary btn_period margin_r_4" id="btn-unregistered-exit-prev" disabled>
-                  <i class="fa-solid fa-chevron-left margin_r_4"></i> Anterior
-                </button>
-                <button type="button" class="btn btn_secondary btn_period" id="btn-unregistered-exit-next" disabled>
                   Siguiente <i class="fa-solid fa-chevron-right margin_l_4"></i>
                 </button>
               </div>
@@ -943,7 +884,7 @@ export class Dashboard implements NDashbd.IRender {
       const [metrics, activeVisitors, unregisteredExitVisitors] = await Promise.all([
         getDashboardMetrics(this.currentPeriod, customerId, this.selectedCitadelId || undefined, this.selectedDepartmentId || undefined),
         getActiveVisitors(customerId, this.selectedCitadelId || undefined, this.selectedDepartmentId || undefined, 0, 500),
-        getUnregisteredExitVisitors(customerId, this.selectedCitadelId || undefined, this.selectedDepartmentId || undefined, 0, 500)
+        getUnregisteredExitVisitors(customerId, this.selectedCitadelId || undefined, this.selectedDepartmentId || undefined, 0, 500, undefined, this.currentPeriod)
       ])
 
       await dialog.updateAndPaint(60, "Generando documento vectorial...", "Construyendo tablas, tarjetas y métricas en PDF.")
@@ -1157,13 +1098,15 @@ export class Dashboard implements NDashbd.IRender {
           this.selectedDepartmentId || undefined,
           this.unregisteredExitVisitorsOffset,
           this.unregisteredExitVisitorsLimit,
-          unregisteredExitSearchQuery
+          unregisteredExitSearchQuery,
+          this.currentPeriod
         ),
         getUnregisteredExitVisitorsCount(
           customerId,
           this.selectedCitadelId || undefined,
           this.selectedDepartmentId || undefined,
-          unregisteredExitSearchQuery
+          unregisteredExitSearchQuery,
+          this.currentPeriod
         ).catch(() => 0)
       ])
 
@@ -1240,11 +1183,6 @@ export class Dashboard implements NDashbd.IRender {
     const in24hPercentage = document.getElementById('kpi-inside-over24-percentage')
     if (in24hPercentage) {
       in24hPercentage.textContent = `${iCard.over24Percentage || 0}% de las visitas del período`
-    }
-
-    const inOpenCutoff = document.getElementById('kpi-inside-open-cutoff')
-    if (inOpenCutoff) {
-      inOpenCutoff.textContent = `${iCard.openCutoffVisits || 0}`
     }
   }
 
@@ -1540,6 +1478,9 @@ export class Dashboard implements NDashbd.IRender {
     const astRegistered = document.getElementById('sec-asistencia-registered')
     if (astRegistered) astRegistered.textContent = `${ast.registeredWorkdays || 0}`
 
+    const astOnlyEgress = document.getElementById('sec-asistencia-only-egress')
+    if (astOnlyEgress) astOnlyEgress.textContent = `${ast.onlyEgressMarcations || 0}`
+
     const astComplete = document.getElementById('sec-asistencia-complete')
     if (astComplete) astComplete.textContent = `${ast.completeWorkdays || 0}`
 
@@ -1553,23 +1494,14 @@ export class Dashboard implements NDashbd.IRender {
 
     // Rutinas cumplidas y puntos
     const rnd = data.rondas || {}
-    const rndCompliance = document.getElementById('sec-rondas-compliance')
-    if (rndCompliance) rndCompliance.textContent = `${rnd.compliancePercentage || 0}%`
+    const rndExecuted = document.getElementById('sec-rondas-executed')
+    if (rndExecuted) rndExecuted.textContent = `${rnd.totalExecuted || 0}`
 
     const rndPts = document.getElementById('sec-rondas-points')
     if (rndPts) rndPts.textContent = `${rnd.totalPointsVisited || 0}`
 
-    const rndRegisters = document.getElementById('sec-rondas-registers')
-    const completedMarkers = Number(rnd.totalExecuted) || 0
-    const notCompletedMarkers = Number(rnd.totalNotExecuted) || 0
-    const evaluatedMarkers = completedMarkers + notCompletedMarkers
-    if (rndRegisters) rndRegisters.textContent = `${evaluatedMarkers}`
-
-    const complianceBreakdown = document.getElementById('sec-rondas-compliance-breakdown')
-    if (complianceBreakdown) {
-      complianceBreakdown.innerHTML =
-        `<small>Cumplidas: ${completedMarkers} · No cumplidas: ${notCompletedMarkers}</small>`
-    }
+    const rndAvg = document.getElementById('sec-rondas-avg')
+    if (rndAvg) rndAvg.textContent = `${rnd.dailyAverage || 0}`
 
     const topPointsContainer = document.getElementById('sec-rondas-top3')
     if (topPointsContainer && Array.isArray(rnd.top3Points) && rnd.top3Points.length > 0) {
@@ -1675,6 +1607,19 @@ export class Dashboard implements NDashbd.IRender {
     if (totalLabel) totalLabel.textContent = `${this.unregisteredExitVisitorsTotal} visitas`
   }
 
+  private abbreviateName(nameStr: string): string {
+    if (!nameStr || !nameStr.trim()) return 'Sin Nombre'
+    const parts = nameStr.trim().split(/\s+/)
+    if (parts.length === 1) return parts[0]
+    if (parts.length === 2) {
+      return `${parts[0]} ${parts[1].charAt(0).toUpperCase()}.`
+    }
+    if (parts.length === 3) {
+      return `${parts[0]} ${parts[1].charAt(0).toUpperCase()}.`
+    }
+    return `${parts[0]} ${parts[1]} ${parts[2].charAt(0).toUpperCase()}.`
+  }
+
   private renderVisitorRows(
     visitorsList: any[],
     tbodyId: string,
@@ -1684,7 +1629,7 @@ export class Dashboard implements NDashbd.IRender {
     if (!tbody) return
 
     if (visitorsList.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="8" class="text-center">${emptyMessage}</td></tr>`
+      tbody.innerHTML = `<tr><td colspan="6" class="text-center">${emptyMessage}</td></tr>`
       return
     }
 
@@ -1704,12 +1649,10 @@ export class Dashboard implements NDashbd.IRender {
 
       return `
         <tr class="${rowClass}">
-          <td><b>${v.dni || '--'}</b></td>
-          <td>${v.fullName || 'Sin Nombre'}</td>
+          <td>${this.abbreviateName(v.fullName)}</td>
           <td><span class="trace-origin-badge">${v.origin}</span></td>
           <td>${v.ingressDate || ''} ${v.ingressTime || ''}</td>
           <td>${v.departmentName || '--'}</td>
-          <td>${v.authorizer || '--'}</td>
           <td><b>${v.elapsedHours} hrs</b></td>
           <td>${alertBadge}</td>
         </tr>

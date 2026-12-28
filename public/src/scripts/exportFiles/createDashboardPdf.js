@@ -8,6 +8,19 @@ const formattedDate = () => {
     const d = new Date();
     return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
+const abbreviateName = (nameStr) => {
+    const valStr = String(nameStr ?? '').trim();
+    if (!valStr)
+        return 'Sin Nombre';
+    const parts = valStr.split(/\s+/);
+    if (parts.length === 1)
+        return parts[0];
+    if (parts.length === 2)
+        return `${parts[0]} ${parts[1].charAt(0).toUpperCase()}.`;
+    if (parts.length === 3)
+        return `${parts[0]} ${parts[1].charAt(0).toUpperCase()}.`;
+    return `${parts[0]} ${parts[1]} ${parts[2].charAt(0).toUpperCase()}.`;
+};
 export const createDashboardPdf = async ({ metrics, activeVisitors, unregisteredExitVisitors = [], periodLabel, sedeLabel }) => {
     const logoInfo = await getReportLogoInfo().catch(() => null);
     // @ts-ignore
@@ -68,8 +81,7 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, unregistered
         { label: 'TIEMPO PROMEDIO', value: `${tCard.averageMinutes || 0} min`, detail: `Máx: ${tCard.maxMinutes || 0} min · Total: ${tCard.totalHours || 0}h` },
         { label: 'PICO DE INGRESOS', value: `${pCard.peakLabel || '--'}`, detail: `${pCard.peakCount || 0} ingresos` },
         { label: 'ADENTRO <24 H', value: `${iCard.totalInside || 0}`, detail: `QR ${iCard.qrInside || 0} · Garita ${iCard.garitaInside || 0} · >8h ${iCard.over8Hours || 0}` },
-        { label: 'SIN SALIDA >=24 H', value: `${iCard.over24Hours || 0}`, detail: `${iCard.over24Percentage || 0}% del período` },
-        { label: 'ABIERTAS POST-CORTE', value: `${iCard.openCutoffVisits || 0}`, detail: 'Visitas en curso tras último corte' }
+        { label: 'SIN SALIDA >=24 H', value: `${iCard.over24Hours || 0}`, detail: `${iCard.over24Percentage || 0}% de las visitas del período` }
     ];
     const cardWidth = contentWidth / kpiCards.length;
     kpiCards.forEach((card, idx) => {
@@ -105,22 +117,22 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, unregistered
         { title: 'ASISTENCIA Y JORNADAS', lines: [
                 `Personas que marcaron: ${ast.peopleMarked || 0}`,
                 `Jornadas registradas: ${ast.registeredWorkdays || 0}`,
+                `Solo salidas registradas: ${ast.onlyEgressMarcations || 0}`,
                 `Jornadas completas: ${ast.completeWorkdays || 0}`,
                 `Jornadas sin salida: ${ast.workdaysWithoutEgress || 0}`,
                 `Promedio por jornada completa: ${ast.averageHoursPerWorkday || 0} h`
             ] },
-        { title: 'RONDAS', lines: [
-                `Cumplimiento: ${rnd.compliancePercentage || 0}% (${rnd.totalExecuted || 0} de ${(rnd.totalExecuted || 0) + (rnd.totalNotExecuted || 0)} intervalos)`,
-                `Rutinas cumplidas: ${rnd.totalExecuted || 0}`,
-                `Intervalos no cumplidos: ${rnd.totalNotExecuted || 0}`,
-                `Puntos configurados: ${rnd.totalPointsVisited || 0}`,
+        { title: 'RONDAS REALIZADAS', lines: [
+                `Rondas realizadas: ${rnd.totalExecuted || 0}`,
+                `Puntos recorridos: ${rnd.totalPointsVisited || 0}`,
+                `Promedio por noche/día: ${rnd.dailyAverage || 0}`,
                 `Detalle de puntos: ${routinePoints || 'Sin datos'}`
             ] }
     ];
     const panelWidth = contentWidth / 3;
     secPanels.forEach((p, idx) => {
         const pX = margin + (idx * panelWidth);
-        const panelHeight = 34;
+        const panelHeight = 38;
         doc.setFillColor(252, 253, 255);
         doc.setDrawColor(220, 224, 235);
         doc.roundedRect(pX, y, panelWidth - 2, panelHeight, 1.5, 1.5, 'FD');
@@ -136,7 +148,7 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, unregistered
             doc.text(textLines, pX + 4, y + 9 + (lineIndex * 4));
         });
     });
-    y += 40;
+    y += 44;
     const ensureSectionSpace = (requiredHeight, continuationTitle) => {
         if (y + requiredHeight > height - 15) {
             doc.addPage();
@@ -318,14 +330,12 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, unregistered
             return;
         }
         const activeColumns = [
-            { label: 'DNI', width: 24 },
-            { label: 'NOMBRE COMPLETO', width: 58 },
-            { label: 'ORIGEN', width: 18 },
-            { label: 'INGRESO', width: 34 },
-            { label: 'SEDE / DEPTO', width: 48 },
-            { label: 'AUTORIZADO POR', width: 48 },
-            { label: 'HORAS', width: 18 },
-            { label: 'ESTADO', width: 25 }
+            { label: 'NOMBRE COMPLETO', width: 90 },
+            { label: 'ORIGEN', width: 22 },
+            { label: 'INGRESO', width: 40 },
+            { label: 'SEDE / DEPTO', width: 70 },
+            { label: 'HORAS', width: 22 },
+            { label: 'ESTADO', width: 29 }
         ];
         const drawVisitorsTableHeader = () => {
             doc.setFillColor(38, 35, 58);
@@ -347,16 +357,14 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, unregistered
                 statusText = '> 8h Alerta';
             }
             // Fragmentar texto según el ancho asignado a cada columna para evitar sobreposición
-            const dniLines = doc.splitTextToSize(val(v.dni), activeColumns[0].width - 3);
-            const nameLines = doc.splitTextToSize(val(v.fullName), activeColumns[1].width - 3);
-            const originLines = doc.splitTextToSize(val(v.origin), activeColumns[2].width - 3);
-            const ingressLines = doc.splitTextToSize(`${val(v.ingressDate)} ${val(v.ingressTime)}`, activeColumns[3].width - 3);
-            const deptLines = doc.splitTextToSize(val(v.departmentName), activeColumns[4].width - 3);
-            const authLines = doc.splitTextToSize(val(v.authorizer), activeColumns[5].width - 3);
-            const hoursLines = doc.splitTextToSize(`${val(v.elapsedHours)} h`, activeColumns[6].width - 3);
-            const statusLines = doc.splitTextToSize(statusText, activeColumns[7].width - 3);
+            const nameLines = doc.splitTextToSize(abbreviateName(v.fullName), activeColumns[0].width - 3);
+            const originLines = doc.splitTextToSize(val(v.origin), activeColumns[1].width - 3);
+            const ingressLines = doc.splitTextToSize(`${val(v.ingressDate)} ${val(v.ingressTime)}`, activeColumns[2].width - 3);
+            const deptLines = doc.splitTextToSize(val(v.departmentName), activeColumns[3].width - 3);
+            const hoursLines = doc.splitTextToSize(`${val(v.elapsedHours)} h`, activeColumns[4].width - 3);
+            const statusLines = doc.splitTextToSize(statusText, activeColumns[5].width - 3);
             // Determinar la altura dinámica de la fila basada en la columna con más líneas
-            const maxLineCount = Math.max(dniLines.length, nameLines.length, originLines.length, ingressLines.length, deptLines.length, authLines.length, hoursLines.length, statusLines.length);
+            const maxLineCount = Math.max(nameLines.length, originLines.length, ingressLines.length, deptLines.length, hoursLines.length, statusLines.length);
             const rowHeight = Math.max(5.5, maxLineCount * 3.2 + 1.5);
             // Verificar si la fila cabe en la página actual o requiere nueva página
             if (y + rowHeight > height - 15) {
@@ -377,27 +385,21 @@ export const createDashboardPdf = async ({ metrics, activeVisitors, unregistered
             doc.setFont(undefined, 'normal');
             doc.setFontSize(6);
             let cX = margin;
-            // DNI
-            doc.text(dniLines, cX + 2, y + 3.8);
-            cX += activeColumns[0].width;
-            // Nombre Completo
+            // Nombre Completo (abreviado)
             doc.text(nameLines, cX + 2, y + 3.8);
-            cX += activeColumns[1].width;
+            cX += activeColumns[0].width;
             // Origen
             doc.text(originLines, cX + 2, y + 3.8);
-            cX += activeColumns[2].width;
+            cX += activeColumns[1].width;
             // Ingreso
             doc.text(ingressLines, cX + 2, y + 3.8);
-            cX += activeColumns[3].width;
+            cX += activeColumns[2].width;
             // Sede / Depto
             doc.text(deptLines, cX + 2, y + 3.8);
-            cX += activeColumns[4].width;
-            // Autorizado Por
-            doc.text(authLines, cX + 2, y + 3.8);
-            cX += activeColumns[5].width;
+            cX += activeColumns[3].width;
             // Horas Adentro
             doc.text(hoursLines, cX + 2, y + 3.8);
-            cX += activeColumns[6].width;
+            cX += activeColumns[4].width;
             // Estado / Alerta
             doc.setFont(undefined, 'bold');
             if (unregisteredExit || v.over24Hours) {

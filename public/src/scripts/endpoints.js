@@ -390,8 +390,10 @@ export const getActiveVisitorsCount = async (customerId, citadelId, departmentId
     const res = await getData(url);
     return typeof res === 'number' ? res : Number(res || 0);
 };
-export const getUnregisteredExitVisitors = async (customerId, citadelId, departmentId, offset = 0, limit = 50, search) => {
+export const getUnregisteredExitVisitors = async (customerId, citadelId, departmentId, offset = 0, limit = 50, search, period = 'TODAY') => {
     const params = new URLSearchParams();
+    if (period)
+        params.append('period', period);
     if (customerId)
         params.append('customerId', customerId);
     if (citadelId)
@@ -405,8 +407,10 @@ export const getUnregisteredExitVisitors = async (customerId, citadelId, departm
     const url = `${NetliinkBase}rest/netvisitors/dashboard/unregistered-exit-visitors?${params.toString()}`;
     return await getData(url);
 };
-export const getUnregisteredExitVisitorsCount = async (customerId, citadelId, departmentId, search) => {
+export const getUnregisteredExitVisitorsCount = async (customerId, citadelId, departmentId, search, period = 'TODAY') => {
     const params = new URLSearchParams();
+    if (period)
+        params.append('period', period);
     if (customerId)
         params.append('customerId', customerId);
     if (citadelId)

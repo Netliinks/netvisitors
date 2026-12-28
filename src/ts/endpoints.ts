@@ -454,9 +454,11 @@ export const getUnregisteredExitVisitors = async (
     departmentId?: string,
     offset: number = 0,
     limit: number = 50,
-    search?: string
+    search?: string,
+    period: string = 'TODAY'
 ): Promise<any> => {
     const params = new URLSearchParams();
+    if (period) params.append('period', period);
     if (customerId) params.append('customerId', customerId);
     if (citadelId) params.append('citadelId', citadelId);
     if (departmentId) params.append('departmentId', departmentId);
@@ -472,9 +474,11 @@ export const getUnregisteredExitVisitorsCount = async (
     customerId?: string,
     citadelId?: string,
     departmentId?: string,
-    search?: string
+    search?: string,
+    period: string = 'TODAY'
 ): Promise<number> => {
     const params = new URLSearchParams();
+    if (period) params.append('period', period);
     if (customerId) params.append('customerId', customerId);
     if (citadelId) params.append('citadelId', citadelId);
     if (departmentId) params.append('departmentId', departmentId);
