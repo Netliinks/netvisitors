@@ -5,51 +5,74 @@
 //
 export const UIContentLayout = `
     <div class="datatable responsive-action-table visits-table" id="datatable">
-        <div class="datatable_header">
-            <div class="datatable_title"><h1 id="view-title"></h1></div>
+        <div class="datatable_header" style="display: flex; flex-direction: column; gap: 16px; align-items: flex-start;">
+            <div style="display: flex; justify-content: space-between; width: 100%; align-items: center; flex-wrap: wrap; gap: 12px;">
+                <div class="datatable_title">
+                    <h1 id="view-title">Visitas</h1>
+                </div>
 
-            <div class="datatable_tools" id="datatable-tools">
-                <input type="search" class="search_input" placeholder="Buscar" id="search">
-                <button
-                    class="datatable_button add_user"
-                    id="btnSearch">
-                    <i class="fa-solid fa-search"></i>
+                <div class="datatable_tools" id="datatable-tools">
+                    <input type="search" class="search_input" placeholder="Buscar por visitante, DNI..." id="search">
+                    <button class="datatable_button add_user" id="btnSearch">
+                        <i class="fa-solid fa-search"></i>
+                    </button>
+                    <button class="datatable_button import_user" id="export-entities">Exportar</button>
+                </div>
+            </div>
+
+            <!-- BOTONES DE FILTRO (PILLS) SEGÚN ESTADO DE CORTE -->
+            <div class="cutoff_filter_pills" id="cutoff-filter-pills" style="display: flex; gap: 12px; flex-wrap: wrap; margin-top: 4px;">
+                <button type="button" class="cutoff_pill" data-filter="ALL" id="pill-all" style="padding: 8px 18px; border-radius: 20px; border: 1px solid #cbd5e1; background: #ffffff; color: #334155; font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.2s;">
+                    Todas <span id="count-all">(0)</span>
                 </button>
-                <button class="datatable_button import_user" id="export-entities">Exportar</button>
+                <button type="button" class="cutoff_pill" data-filter="OPEN_CUTOFF" id="pill-open-cutoff" style="padding: 8px 18px; border-radius: 20px; border: 1px solid #cbd5e1; background: #ffffff; color: #334155; font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.2s;">
+                    Abierta tras el corte <span id="count-open-cutoff">(0)</span>
+                </button>
+                <button type="button" class="cutoff_pill" data-filter="LATE_EXIT" id="pill-late-exit" style="padding: 8px 18px; border-radius: 20px; border: 1px solid #cbd5e1; background: #ffffff; color: #334155; font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.2s;">
+                    Salida tardía <span id="count-late-exit">(0)</span>
+                </button>
+                <button type="button" class="cutoff_pill" data-filter="FINISHED" id="pill-finished" style="padding: 8px 18px; border-radius: 20px; border: 1px solid #cbd5e1; background: #ffffff; color: #334155; font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.2s;">
+                    Salida normal <span id="count-finished">(0)</span>
+                </button>
             </div>
         </div>
+
         <div class="datatable_table_scroll">
         <table class="datatable_content">
         <thead><tr>
             <th><span data-type="name">
-            Nombre <i class="fa-regular fa-filter"></i>
+            Visitante <i class="fa-regular fa-filter"></i>
+            </span></th>
+
+            <th><span data-type="area">
+            Área <i class="fa-regular fa-filter"></i>
+            </span></th>
+
+            <th><span data-type="creation">
+            Creación (GMT-5) <i class="fa-regular fa-filter"></i>
+            </span></th>
+
+            <th width=50><span data-type="state">
+            Estado <i class="fa-regular fa-filter"></i>
+            </span></th>
+
+            <th><span data-type="cutoff">
+            Corte <i class="fa-regular fa-filter"></i>
             </span></th>
 
             <th><span data-type="CI">
-            CI <i class="fa-regular fa-filter"></i>
+            CI / DNI <i class="fa-regular fa-filter"></i>
             </span></th>
 
             <th><span data-type="user">
             Usuario <i class="fa-regular fa-filter"></i>
             </span></th>
 
-            <th class="thead_centered" width=100><span data-type="date">
+            <th><span data-type="date">
             Fecha <i class="fa-regular fa-filter"></i>
             </span></th>
 
-            <th class="thead_centered" width=120><span data-type="creation">
-            Creación (GMT-5) <i class="fa-regular fa-filter"></i>
-            </span></th>
-
-            <th class="thead_centered" width=150><span data-type="citadel">
-            Generado por <i class="fa-regular fa-filter"></i>
-            </span></th>
-
-            <th class="thead_centered" width=110><span data-type="state">
-            Estado <i class="fa-regular fa-filter"></i>
-            </span></th>
-
-            <th class="thead_centered" width=120><span data-type="details">
+            <th class="thead_centered" width=80><span data-type="details">
             Detalles
             </span></th>
 
@@ -72,8 +95,19 @@ export const UIContentLayout = `
         <div class="datatable_footer">
             <div class="datatable_pagination" id="pagination-container"></div>
         </div>
-        `
+        `;
 
+        /*
+<button
+                  class="datatable_button import_user"
+                  id="import-entities">
+                  Importar
+                </button>
+        */
+
+                /*<th class="thead_centered" width=120><span data-type="time">
+            Hora <i class="fa-regular fa-filter"></i>
+            </span></th>*/
 export const UIRightSidebar = `
 <div class="entity_editor" id="entity-editor">
 <div class="entity_editor_header">
@@ -88,14 +122,13 @@ export const UIRightSidebar = `
 <div class="entity_editor_body">
   <div class="tag"><i class="label active_label"><i class="fa-solid fa-circle-dot"></i> Estado:</i> <span class="tag_gray" id="visit-status"></span></div>
   <br><br>
-
   <div class="material_input">
-    <input type="text" id="visit-name" autocomplete="none" class="input_filled">
+    <input type="text" id="visit-name" autocomplete="none" class="input_filled" disabled>
     <label for="visit-name"><i class="fa-solid fa-user"></i> Nombre</label>
   </div>
 
   <div class="material_input">
-    <input type="text" id="visit-reason" autocomplete="none" class="input_filled">
+    <input type="text" id="visit-reason" autocomplete="none" class="input_filled" disabled>
     <label for="visit-reasons"><i class="fa-solid fa-seal-question"></i> Asunto</label>
   </div>
 
@@ -105,39 +138,57 @@ export const UIRightSidebar = `
   </div>
 
   <div class="material_input">
-    <input type="text" id="visit-citadel" autocomplete="none" class="input_filled">
+    <input type="text" id="visit-citadel" autocomplete="none" class="input_filled" disabled>
     <label for="visit-citadel"><i class="fa-solid fa-buildings"></i> Ciudadela</label>
   </div>
 
   <div class="material_input">
-    <input type="text" id="visit-citadelid" autocomplete="none" class="input_filled">
+    <input type="text" id="visit-citadelid" autocomplete="none" class="input_filled" disabled>
     <label for="visit-citadelid"><i class="fa-solid fa-hashtag"></i> Ciudadela - ID</label>
   </div>
 
   <div class="material_input">
-    <input type="text" id="visit-department" autocomplete="none" class="input_filled">
+    <input type="text" id="visit-department" autocomplete="none" class="input_filled" disabled>
     <label for="visit-department"><i class="fa-solid fa-building"></i> Departamento</label>
   </div>
 
   <div class="material_input">
-    <input type="text" id="visit-authorizedby" autocomplete="none" class="input_filled">
+    <input type="text" id="visit-authorizedby" autocomplete="none" class="input_filled" disabled>
     <label for="visit-authorizedby"><i class="fa-solid fa-shield"></i> Autorizado por</label>
+  </div>
+
+  <div class="material_input">
+    <input type="text" id="visit-generatedby" autocomplete="none" class="input_filled" disabled>
+    <label for="visit-generatedby"><i class="fa-solid fa-shield"></i> Generado por</label>
   </div>
 
   <div class="material_input">
     <input type="text"
       id="entity-phone"
-      maxlength="10" autocomplete="none">
+      maxlength="10" autocomplete="none" disabled>
     <label for="entity-phone">Teléfono</label>
   </div>
 
+  <div class="input_checkbox">
+      <label><input type="checkbox" class="checkbox" id="entity-blacklist" disabled> Lista Negra</label>
+  </div>
   <br>
   <br>
   <div class="material_input">
     <input type="text" id="creationDateTime" autocomplete="none" class="input_filled" disabled>
     <label for="creationDateTime"><i class="fa-solid fa-calendar"></i> Fecha Destino (Todo el día)</label>
   </div>
+  <br>
+  <div class="material_input">
+    <input type="text" id="cutoffStatus" autocomplete="none" class="input_filled" disabled>
+    <label for="cutoffStatus"><i class="fa-solid fa-font-awesome"></i> Estado de Corte</label>
+  </div>
+  <div class="material_input">
+    <input type="text" id="lastcutoffStatus" autocomplete="none" class="input_filled" disabled>
+    <label for="lastcutoffStatus"><i class="fa-solid fa-calendar"></i> Último Corte</label>
+  </div>
 
+  <br>
   <!-- Start marking -->
     <h3>Ingreso</h3>
     <br>
@@ -184,12 +235,14 @@ export const UIRightSidebar = `
         <input type="text" id="egress-guard-name" class="input_filled" readonly>
     </div>
     <br>
+    <h3>Etiquetas</h3>
+    <div id="tags-container" class="tag" style="display: flex; flex-wrap: wrap; gap: 4px;"></div>
+    <br>
     <h3>Galería</h3>
 
     <div id="galeria">
     </div>
-
 </div>
 <!-- END EDITOR BODY -->
 </div>
-`
+`;

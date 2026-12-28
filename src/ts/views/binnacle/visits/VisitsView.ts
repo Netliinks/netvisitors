@@ -23,82 +23,159 @@ let infoPage = {
     search: ""
 }
 let dataPage: any
+let currentCutoffFilter = 'ALL';
+/*
+*MODULO: VISITAS*
+auxCode | name
+1 | Sigue en curso
+2 | Salida con atraso
+3 | Ok
+4 | Atraso offline
+ */
+const getCutoffConditionForFilter = (filterKey: any) => {
+    if (filterKey === 'OPEN_CUTOFF') {
+        return { "property": "cutoffStatus.auxCode", "operator": "=", "value": 1 };
+    }
+    if (filterKey === 'LATE_EXIT') {
+        return { "property": "cutoffStatus.auxCode", "operator": "=", "value": 2 };
+    }
+    if (filterKey === 'FINISHED') {
+        return {
+            "group": "OR",
+            "conditions": [
+                { "property": "cutoffStatus.auxCode", "operator": "=", "value": 3 },
+                { "property": "cutoffStatus.auxCode", "operator": "=", "value": 4 },
+                //{ "property": "visitState.name", "operator": "=", "value": "Egress" },
+                //{ "property": "visitState.name", "operator": "=", "value": "Finalizado" }
+            ]
+        };
+    }
+    return null;
+};
+
+const getSearchConditionGroup = (searchTerm: any) => {
+    if (!searchTerm || searchTerm.trim() === "") return null;
+    const term = searchTerm.toLowerCase().trim();
+    return {
+        "group": "OR",
+        "conditions": [
+            { "property": "dni", "operator": "contains", "value": term },
+            { "property": "firstName", "operator": "contains", "value": term },
+            { "property": "firstLastName", "operator": "contains", "value": term },
+            { "property": "secondLastName", "operator": "contains", "value": term },
+            { "property": "visitState.name", "operator": "contains", "value": term },
+            { "property": "user.username", "operator": "contains", "value": term }
+        ]
+    };
+};
+
+const updatePillCounts = async (custId: any, searchTerm: any) => {
+    if (!custId) return;
+    try {
+        const baseConditions = [
+            { property: "customer.id", operator: "=", value: `${custId}` }
+        ];
+
+        const searchGroup: any = getSearchConditionGroup(searchTerm);
+        if (searchGroup) {
+            baseConditions.push(searchGroup);
+        }
+
+        const rawAll = JSON.stringify({
+            filter: { conditions: baseConditions }
+        });
+        //const countAll = await getFilterEntityCount("Visit", rawAll);
+        const countAll = infoPage.count; // Use the already fetched count for all visits
+        const elAll = document.getElementById('count-all');
+        if (elAll) elAll.innerText = `(${countAll})`;
+
+        const rawOpen = JSON.stringify({
+            filter: {
+                conditions: [
+                    ...baseConditions,
+                    { property: "cutoffStatus.auxCode", operator: "=", value: 1 }
+                ]
+            }
+        });
+        const countOpen = await getFilterEntityCount("Visit", rawOpen);
+        const elOpen = document.getElementById('count-open-cutoff');
+        if (elOpen) elOpen.innerText = `(${countOpen})`;
+
+        const rawLate = JSON.stringify({
+            filter: {
+                conditions: [
+                    ...baseConditions,
+                    { property: "cutoffStatus.auxCode", operator: "=", value: 2 }
+                ]
+            }
+        });
+        const countLate = await getFilterEntityCount("Visit", rawLate);
+        const elLate = document.getElementById('count-late-exit');
+        if (elLate) elLate.innerText = `(${countLate})`;
+
+        const rawFinished = JSON.stringify({
+            filter: {
+                conditions: [
+                    ...baseConditions,
+                    {
+                        group: "OR",
+                        conditions: [
+                            { property: "cutoffStatus.auxCode", operator: "=", value: 3 },
+                            { property: "cutoffStatus.auxCode", operator: "=", value: 4 }
+                        ]
+                    }
+                ]
+            }
+        });
+        const countFinished = await getFilterEntityCount("Visit", rawFinished);
+        const elFinished = document.getElementById('count-finished');
+        if (elFinished) elFinished.innerText = `(${countFinished})`;
+    } catch (e) {
+        console.warn("Error actualizando contadores de pills:", e);
+    }
+};
+
 const GetVisits = async (): Promise<void> => {
     //const visitsRaw = await getEntitiesData('Visit')
     //const visits = visitsRaw.filter((data: any) => `${data.customer?.id}` === `${customerId}`);
-    let raw = JSON.stringify({
-        "filter": {
+    const conditions: any = [
+        {
+            "property": "customer.id",
+            "operator": "=",
+            "value": `${customerId}`
+        }
+    ];
+
+    const cutoffCond: any = getCutoffConditionForFilter(currentCutoffFilter);
+    if (cutoffCond) {
+        conditions.push(cutoffCond);
+    }
+
+    if (infoPage.search != "") {
+        conditions.push({
+            "group": "OR",
             "conditions": [
-              {
-                "property": "customer.id",
-                "operator": "=",
-                "value": `${customerId}`
-              }
-            ],
-            
-        }, 
+                { "property": "dni", "operator": "contains", "value": `${infoPage.search.toLowerCase()}` },
+                { "property": "firstName", "operator": "contains", "value": `${infoPage.search.toLowerCase()}` },
+                { "property": "firstLastName", "operator": "contains", "value": `${infoPage.search.toLowerCase()}` },
+                { "property": "secondLastName", "operator": "contains", "value": `${infoPage.search.toLowerCase()}` },
+                { "property": "visitState.name", "operator": "contains", "value": `${infoPage.search.toLowerCase()}` },
+                { "property": "user.username", "operator": "contains", "value": `${infoPage.search.toLowerCase()}` }
+            ]
+        });
+    }
+
+    let raw = JSON.stringify({
+        "filter": { "conditions": conditions },
         sort: "-createdDate",
         limit: Config.tableRows,
         offset: infoPage.offset,
         fetchPlan: 'full',
-        
-    })
-    if(infoPage.search != ""){
-        raw = JSON.stringify({
-            "filter": {
-                "conditions": [
-                  {
-                    "group": "OR",
-                    "conditions": [
-                      {
-                        "property": "dni",
-                        "operator": "contains",
-                        "value": `${infoPage.search.toLowerCase()}`
-                      },
-                      {
-                        "property": "firstName",
-                        "operator": "contains",
-                        "value": `${infoPage.search.toLowerCase()}`
-                      },
-                      {
-                        "property": "firstLastName",
-                        "operator": "contains",
-                        "value": `${infoPage.search.toLowerCase()}`
-                      },
-                      {
-                        "property": "secondLastName",
-                        "operator": "contains",
-                        "value": `${infoPage.search.toLowerCase()}`
-                      },
-                      {
-                        "property": "visitState.name",
-                        "operator": "contains",
-                        "value": `${infoPage.search.toLowerCase()}`
-                      },
-                      {
-                          "property": "user.username",
-                          "operator": "contains",
-                          "value": `${infoPage.search.toLowerCase()}`
-                      }
-                    ]
-                  },
-                  {
-                    "property": "customer.id",
-                    "operator": "=",
-                    "value": `${customerId}`
-                  }
-                ]
-              },
-            sort: "-createdDate",
-            limit: Config.tableRows,
-            offset: infoPage.offset,
-            fetchPlan: 'full',
-            
-        })
-    }
-    infoPage.count = await getFilterEntityCount("Visit", raw)
-    dataPage = await getFilterEntityData("Visit", raw)
-    return dataPage
+    });
+
+    infoPage.count = await getFilterEntityCount("Visit", raw);
+    dataPage = await getFilterEntityData("Visit", raw);
+    return dataPage;
 }
 
 export class Visits {
@@ -122,6 +199,8 @@ export class Visits {
         tableBody.innerHTML = '.Cargando...'
 
         let visitsArray: any = await GetVisits()
+        this.setupCutoffPills();
+        updatePillCounts(customerId, infoPage.search)
         tableBody.innerHTML = UITableSkeletonTemplate.repeat(tableRows)
 
         // Exec functions
@@ -133,6 +212,50 @@ export class Visits {
 
         // Rendering icons
     }
+
+    public applyActivePillStyle = () => {
+        const pills: any = document.querySelectorAll('.cutoff_pill');
+        pills.forEach((pill: any) => {
+            const fKey = pill.dataset.filter;
+            if (fKey === currentCutoffFilter) {
+                pill.classList.add('cutoff_pill_active');
+                if (fKey === 'ALL') {
+                    pill.style.border = '1.5px solid #1e293b';
+                    pill.style.background = '#f8fafc';
+                    pill.style.color = '#0f172a';
+                } else if (fKey === 'OPEN_CUTOFF') {
+                    pill.style.border = '1.5px solid #991B1B';
+                    pill.style.background = '#fef2f2';
+                    pill.style.color = '#991B1B';
+                } else if (fKey === 'LATE_EXIT') {
+                    pill.style.border = '1.5px solid #854d0e';
+                    pill.style.background = '#fefce8';
+                    pill.style.color = '#854d0e';
+                } else if (fKey === 'FINISHED') {
+                    pill.style.border = '1.5px solid #166534';
+                    pill.style.background = '#f0fdf4';
+                    pill.style.color = '#166534';
+                }
+            } else {
+                pill.classList.remove('cutoff_pill_active');
+                pill.style.border = '1px solid #cbd5e1';
+                pill.style.background = '#ffffff';
+                pill.style.color = '#334155';
+            }
+        });
+    };
+
+    public setupCutoffPills = () => {
+        const pills: any = document.querySelectorAll('.cutoff_pill');
+        pills.forEach((pill: any) => {
+            pill.addEventListener('click', () => {
+                currentCutoffFilter = pill.dataset.filter || 'ALL';
+                this.render(0, 1, infoPage.search);
+            });
+        });
+        this.applyActivePillStyle();
+    };
+    
 
     public load = (tableBody: InterfaceElement, currentPage: number, visits: any): void => {
         tableBody.innerHTML = '' // clean table
@@ -147,9 +270,7 @@ export class Visits {
         if (visits.length === 0) {
             let row: InterfaceElement = document.createElement('TR')
             row.innerHTML = `
-            <td>No existen datos<td>
-            <td></td>
-            <td></td>
+            <td colspan="9" style="text-align: center; padding: 24px; color: #64748b;">No existen datos</td>
             `
 
             tableBody.appendChild(row)
@@ -157,18 +278,36 @@ export class Visits {
         else {
             for (let i = 0; i < paginatedItems.length; i++) {
                 let visit = paginatedItems[i] // getting visit items
+                let visitorName = `${visit.firstName ?? ''} ${visit.firstLastName ?? ''} ${visit.secondLastName ?? ''}`.trim();
+
+                let areaName = visit.department?.name || '—';
+
+                let statusBadgeHtml = '';
+                const auxCode = visit.cutoffStatus?.auxCode;
+
+                if (auxCode === 1) { //Sigue en curso
+                    statusBadgeHtml = `<span style="background: #fef2f2; color: #991B1B; border: 1px solid #fecaca; padding: 4px 12px; border-radius: 12px; font-weight: 600; font-size: 12px; display: inline-block;">Sigue en curso</span>`;
+                } else if (auxCode === 2) { //Salida tardía
+                    statusBadgeHtml = `<span style="background: #fefce8; color: #854d0e; border: 1px solid #fef08a; padding: 4px 12px; border-radius: 12px; font-weight: 600; font-size: 12px; display: inline-block;">Salida tardía</span>`;
+                } else if (auxCode === 3) { //Ok
+                    statusBadgeHtml = `<span style="background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; padding: 4px 12px; border-radius: 12px; font-weight: 600; font-size: 12px; display: inline-block;">Salida normal</span>`;
+                } else if(auxCode === 4){ //Atraso offline
+                    statusBadgeHtml = `<span style="background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; padding: 4px 12px; border-radius: 12px; font-weight: 600; font-size: 12px; display: inline-block;">Atraso offline</span>`;
+                }else {
+                    statusBadgeHtml = `<span style="background: #f1f5f9; color: #475569; padding: 4px 12px; border-radius: 12px; font-weight: 600; font-size: 12px; display: inline-block;">${visit.cutoffStatus?.name ?? ''}</span>`;
+                }
                 let row: InterfaceElement = document.createElement('TR')
                 row.innerHTML += `
-                    <td style="white-space: nowrap">${visit.firstName} ${visit.firstLastName} ${visit.secondLastName}</td>
-                    <td>${visit.dni}</td>
-                    <td>[${visit?.user?.username ?? ''}] ${visit?.user?.firstName ?? ''} ${visit?.user?.lastName ?? ''}</td>
-                    <td id="table-date">${visit.creationDate}</td>
-                    <td>${formatearFechaPorZona(visit.createdDate, visit?.creationTime)}</td>
-                    <td>${verifyUserType(visit.user.userType)}</td>
-                    <td class="tag"><span>${visit?.visitState?.name == 'Emergente' ? 'Iniciado' : visit?.visitState?.name}</span></td>
-
-                    <td>
-                        <button class="button" id="entity-details" data-entityId="${visit.id}">
+                    <td style="white-space: nowrap; color: #0f172a;">${visitorName}</td>
+                    <td>${areaName}</td>
+                    <td>${formatearFechaPorZona(visit.createdDate, visit?.creationTime)} por ${verifyUserType(visit?.user?.userType ?? '')}</td>
+                    <td class="tag"><span>${visit?.visitState?.name ?? ''}</span></td>
+                    <td>${statusBadgeHtml}</td>
+                    <td>${visit.dni ?? '—'}</td>
+                    <td>${visit?.user?.firstName ?? ''} ${visit?.user?.lastName ?? ''}</td>
+                    <td>${visit.creationDate}</td>
+                    <td class="thead_centered">
+                        <button class="button" id="entity-details" data-entityid="${visit.id}">
                             <i class="table_icon fa-regular fa-magnifying-glass"></i>
                         </button>
                     </td>
@@ -242,6 +381,9 @@ export class Visits {
             const visitDepartment: InterfaceElement = document.getElementById('visit-department')
             visitDepartment.value = entityData.department?.name
 
+            const generatedBy: InterfaceElement = document.getElementById('visit-generatedby');
+            generatedBy.value = `${verifyUserType(entityData?.user?.userType ?? '')}`;
+
             // Start marking
             const ingressDate: InterfaceElement = document.getElementById('ingress-date')
             ingressDate.value = entityData?.ingressDate ?? ''
@@ -263,6 +405,10 @@ export class Visits {
             //console.log(entityData.citadel.name)
             const creationDateTime: InterfaceElement = document.getElementById('creationDateTime');
             creationDateTime.value = `${entityData?.creationDate ?? ''} ${entityData?.creationTime ?? ''}`;
+            const cutoffStatus: InterfaceElement = document.getElementById('cutoffStatus');
+            cutoffStatus.value = entityData?.cutoffStatus?.name ?? '';
+            const lastcutoffStatus: InterfaceElement = document.getElementById('lastcutoffStatus');
+            lastcutoffStatus.value = entityData?.lastCutoffTime ?? '';
             if (entityData?.image !== undefined || entityData?.image3 !== undefined || entityData?.camera1 !== undefined || entityData?.camera2 !== undefined || entityData?.camera3 !== undefined|| entityData?.camera4 !== undefined) {
                 let images = []
                 if(entityData?.image !== undefined){

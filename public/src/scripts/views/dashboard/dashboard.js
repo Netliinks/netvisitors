@@ -154,6 +154,11 @@ export class Dashboard {
             <small id="kpi-inside-over24-detail">Visitas sin salida registrada</small>
             <small id="kpi-inside-over24-percentage" class="trace-kpi-secondary-detail">0% de las visitas del período</small>
           </article>
+          <article class="trace-kpi trace-kpi-alert">
+            <span>Abiertas tras último corte</span>
+            <strong id="kpi-inside-open-cutoff">0</strong>
+            <small id="kpi-inside-open-cutoff-detail">Visitas en curso (post-corte)</small>
+          </article>
         </section>
 
         <!-- SECCIÓN 1: OPERACIÓN E INGRESOS -->
@@ -831,17 +836,15 @@ export class Dashboard {
         try {
             await dialog.updateAndPaint(18, "Preparando reporte...", "Consultando los indicadores del período.", true);
             const customerId = localStorage.getItem('customer_id') || undefined;
-            const [metrics, activeVisitors, unregisteredExitVisitors] = await Promise.all([
+            const [metrics, activeVisitors] = await Promise.all([
                 getDashboardMetrics(this.currentPeriod, customerId, this.selectedCitadelId || undefined, this.selectedDepartmentId || undefined),
-                getActiveVisitors(customerId, this.selectedCitadelId || undefined, this.selectedDepartmentId || undefined, 0, 500),
-                getUnregisteredExitVisitors(customerId, this.selectedCitadelId || undefined, this.selectedDepartmentId || undefined, 0, 500, undefined, this.currentPeriod)
+                getActiveVisitors(customerId, this.selectedCitadelId || undefined, this.selectedDepartmentId || undefined, 0, 500)
             ]);
             await dialog.updateAndPaint(60, "Generando documento vectorial...", "Construyendo tablas, tarjetas y métricas en PDF.");
             const labelPeriod = this.currentPeriod === 'TODAY' ? 'Hoy' : (this.currentPeriod === 'DAYS_7' ? '7 Días' : '30 Días');
             await createDashboardPdf({
                 metrics: metrics || {},
                 activeVisitors: activeVisitors || [],
-                unregisteredExitVisitors: unregisteredExitVisitors || [],
                 periodLabel: labelPeriod,
                 sedeLabel: this.selectedLabel
             });
@@ -1077,6 +1080,10 @@ export class Dashboard {
         const in24hPercentage = document.getElementById('kpi-inside-over24-percentage');
         if (in24hPercentage) {
             in24hPercentage.textContent = `${iCard.over24Percentage || 0}% de las visitas del período`;
+        }
+        const inOpenCutoff = document.getElementById('kpi-inside-open-cutoff');
+        if (inOpenCutoff) {
+            inOpenCutoff.textContent = `${iCard.openCutoffVisits || 0}`;
         }
     }
     renderCharts(data) {
