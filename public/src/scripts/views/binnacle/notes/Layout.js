@@ -96,7 +96,10 @@ export const UIRightSidebar = `
             <label for="creation-time"><i class="fa-solid fa-clock"></i></label>
             <input type="time" id="creation-time" class="input_filled" readonly>
         </div>
-
+        <br>
+        <h3>Etiquetas</h3>
+        <div id="tags-container" class="tag" style="display: flex; flex-wrap: wrap; gap: 4px;"></div>
+        <br>
     </div>
     <!-- END EDITOR BODY -->
     </div>

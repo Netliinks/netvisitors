@@ -218,7 +218,44 @@ export class Notes {
                 `;
                     this.zoom(note);
                 }
+                this.renderRelationTags(noteId);
             };
+        };
+        this.renderRelationTags = async (entityId) => {
+            const tagsContainer = document.getElementById('tags-container');
+            if (!tagsContainer)
+                return;
+            let raw = JSON.stringify({
+                "filter": {
+                    "conditions": [
+                        {
+                            "property": "note.id",
+                            "operator": "=",
+                            "value": `${entityId}`
+                        },
+                        {
+                            "property": "customer.id",
+                            "operator": "=",
+                            "value": `${customerId}`
+                        }
+                    ]
+                },
+                "fetchPlan": "full"
+            });
+            const relationTags = await getFilterEntityData("RelationTag", raw);
+            relationTags.forEach((rel) => {
+                const tagSpan = document.createElement('span');
+                tagSpan.innerText = rel.tag?.name;
+                tagSpan.style.backgroundColor = rel.tag?.color || '#4654d3';
+                tagSpan.style.color = '#FFFFFF';
+                tagSpan.style.padding = '4px 8px';
+                tagSpan.style.borderRadius = '4px';
+                tagSpan.style.fontSize = '10px';
+                tagSpan.style.fontWeight = '700';
+                tagSpan.style.margin = '2px';
+                tagSpan.style.display = 'inline-block';
+                tagsContainer.appendChild(tagSpan);
+            });
         };
         this.export = () => {
             const exportNotes = document.getElementById('export-button');

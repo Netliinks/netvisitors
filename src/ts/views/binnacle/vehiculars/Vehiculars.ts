@@ -365,8 +365,46 @@ export class Vehiculars {
                 `;
             }
             this.closeRightSidebar()
+            this.renderRelationTags(entity)
         }
     }
+
+    private renderRelationTags = async (entityId: any) => {
+        const tagsContainer = document.getElementById('tags-container');
+        if (!tagsContainer)
+            return;
+        let raw = JSON.stringify({
+            "filter": {
+                "conditions": [
+                    {
+                        "property": "vehicular.id",
+                        "operator": "=",
+                        "value": `${entityId}`
+                    },
+                    {
+                        "property": "customer.id",
+                        "operator": "=",
+                        "value": `${customerId}`
+                    }
+                ]
+            },
+            "fetchPlan": "full"
+        });
+        const relationTags = await getFilterEntityData("RelationTag", raw);
+        relationTags.forEach((rel: any) => {
+            const tagSpan = document.createElement('span');
+            tagSpan.innerText = rel.tag?.name;
+            tagSpan.style.backgroundColor = rel.tag?.color || '#4654d3';
+            tagSpan.style.color = '#FFFFFF';
+            tagSpan.style.padding = '4px 8px';
+            tagSpan.style.borderRadius = '4px';
+            tagSpan.style.fontSize = '10px';
+            tagSpan.style.fontWeight = '700';
+            tagSpan.style.margin = '2px';
+            tagSpan.style.display = 'inline-block';
+            tagsContainer.appendChild(tagSpan);
+        });
+    };
 
     private pagination(items: [], limitRows: number, currentPage: number) {
         const tableBody: InterfaceElement = document.getElementById('datatable-body')
